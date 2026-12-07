@@ -506,8 +506,39 @@ Python3
 </div>
       <div class="post-wrapper">
   <div class="post-wrap right" data-aos="fade-up">
-      <a class="post-link" href="/2020/04/14/2020%20BJDCTF/" aria-label="2020 BJDCTF WriteUp" title="2020 BJDCTF WriteUp"></a>
+      <a class="post-link" href="/2020/04/14/2020%200xGame/" aria-label="2020 0xGame WriteUp" title="2020 0xGame WriteUp"></a>
     <div class="post-cover right">
+          <img data-src="/images/banner.webp" data-sizes="auto" alt="2020 0xGame WriteUp" class="lazyload">
+    </div>
+    <div class="post-info">
+      <div class="post-meta">
+        <span><span class="icon-calendar"></span>2020-04-14</span>
+        <span><span class="icon-pencil"></span>13k 字</span>
+        <span><span class="icon-clock"></span>60 分钟</span>
+      </div>
+      <h2 class="post-title">2020 0xGame WriteUp</h2>
+      <article class="post-article">
+          2020 0xGame WriteUp前言主办方：南京邮电大学
+Miscflip（波形图 + 摩斯密码 + BinWalk + 倒序）
+打开压缩包后得到一个 ZIP 和 MP3
+
+ZIP 需要密码，使用 Audacity 打开 MP3
+
+根据波形长短猜测是摩斯密码
+1....- ----- ----- ---.. ..... -.... -.... ----. ----. ...-- ----- ----- ... .. -.. .-. --- .-- ... ... .- .--.
+
+解密得到
+1400856699300sidrowssap
+
+翻译了一下题目题目名称有翻转的意思，把摩斯密码倒
+      </article>
+    </div>
+  </div>
+</div>
+      <div class="post-wrapper">
+  <div class="post-wrap left" data-aos="fade-up">
+      <a class="post-link" href="/2020/04/14/2020%20BJDCTF/" aria-label="2020 BJDCTF WriteUp" title="2020 BJDCTF WriteUp"></a>
+    <div class="post-cover left">
           <img data-src="/images/banner.webp" data-sizes="auto" alt="2020 BJDCTF WriteUp" class="lazyload">
     </div>
     <div class="post-info">
@@ -533,33 +564,6 @@ WinHex 打开拿到 flag
 使用 BinWalk 提取出来后有个名为 “福利.doc” 的文件，打开发现有个二维码
 
 认真你就输了（文
-      </article>
-    </div>
-  </div>
-</div>
-      <div class="post-wrapper">
-  <div class="post-wrap left" data-aos="fade-up">
-      <a class="post-link" href="/2020/04/14/2020%20CSICTF/" aria-label="2020 CSICTF WriteUp" title="2020 CSICTF WriteUp"></a>
-    <div class="post-cover left">
-          <img data-src="/images/banner.webp" data-sizes="auto" alt="2020 CSICTF WriteUp" class="lazyload">
-    </div>
-    <div class="post-info">
-      <div class="post-meta">
-        <span><span class="icon-calendar"></span>2020-04-14</span>
-        <span><span class="icon-pencil"></span>5.4k 字</span>
-        <span><span class="icon-clock"></span>27 分钟</span>
-      </div>
-      <h2 class="post-title">2020 CSICTF WriteUp</h2>
-      <article class="post-article">
-          2020 CSICTF WriteUp“csictf team” 是印度 VIT 大学（Vellore Institute of Technology）计算机学会（CSI）学生分部所运营的团队
-MiscGradient sky（图片隐写）
-查看字符串拿到 flag
-123strings sky.jpg# csictf&amp;#123;j0ker_w4snt_happy&amp;#125;
-
-unseen（通道隐写 + Steghide 隐写 + Whitespace）对 nyc.png 做 LSB 位平面分析，红色通道第 0 位平面左上角能看到数字
-
-解 morse.wav 的摩斯电码，得到
-1SEARCH
       </article>
     </div>
   </div>
