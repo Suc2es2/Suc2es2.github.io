@@ -1,0 +1,690 @@
+  <!DOCTYPE html>
+  <html lang="zh-CN"  
+      data-theme-mode="auto"
+  >
+  <head>
+  <meta charset="utf-8">
+  
+  
+  
+  <script>window.REIMU_CONFIG = {};window.REIMU_CONFIG.icon_font = '4552607_a0oqhord1y';window.REIMU_CONFIG.clipboard_tips = {"success":{"zh-CN":"复制成功 (*^▽^*)"},"fail":{"zh-CN":"复制失败 (ﾟ⊿ﾟ)ﾂ"},"copyright":{"enable":false,"count":50,"license_type":"by-nc-sa"}};window.REIMU_CONFIG.clipboard_tips.copyright.content = '本博客所有文章除特别声明外，均采用 BY-NC-SA 许可协议。转载请注明出处！';window.REIMU_CONFIG.code_block = {"expand":true};window.REIMU_CONFIG.base = 'https://suc2es2.github.io';</script>
+  <title>
+    llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出 | 雾島风起時
+  </title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css?family=Mulish:400,400italic,700,700italic|Noto Serif SC:400,400italic,700,700italic&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Mulish:400,400italic,700,700italic|Noto Serif SC:400,400italic,700,700italic&display=swap" media="print" onload="this.media='all'">
+    <link rel="preload" href="//at.alicdn.com/t/c/font_4552607_a0oqhord1y.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    
+<link rel="stylesheet" href="/css/loader.css">
+
+    <meta name="description" content="llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出llama.cpp 是一个使用 C&#x2F;C++ 编写的高性能大语言模型（LLM，Large Language Model）推理引擎，核心目标是在普通个人电脑、工作站、服务器甚至移动设备上运行大模型 它解决的核心问题是：如何在不依赖大型深度学习框架的情况下，尽可能高效地利用 CPU、GPU 和内存运行本地大模型 核心技术架构l">
+<meta property="og:type" content="article">
+<meta property="og:title" content="llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出">
+<meta property="og:url" content="https://suc2es2.github.io/2025/04/14/llama.cpp%20%E9%AB%98%E6%80%A7%E8%83%BD%E5%A4%A7%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B%E6%8E%A8%E7%90%86%E5%BC%95%E6%93%8E%E6%8F%90%E7%A4%BA%E8%AF%8D%E8%A7%A6%E5%8F%91%E7%9A%84%E5%88%86%E8%AF%8D%E5%99%A8%E5%A0%86%E6%BA%A2%E5%87%BA/index.html">
+<meta property="og:site_name" content="雾島风起時">
+<meta property="og:description" content="llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出llama.cpp 是一个使用 C&#x2F;C++ 编写的高性能大语言模型（LLM，Large Language Model）推理引擎，核心目标是在普通个人电脑、工作站、服务器甚至移动设备上运行大模型 它解决的核心问题是：如何在不依赖大型深度学习框架的情况下，尽可能高效地利用 CPU、GPU 和内存运行本地大模型 核心技术架构l">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035FWifYrMxEldIZ5xJ8LW.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035FZWkriDIFXL6VT1OpJ3.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035FcMKSYHONjQolqJtDZb.png">
+<meta property="article:published_time" content="2025-04-14T06:18:00.000Z">
+<meta property="article:modified_time" content="2026-12-16T09:56:49.653Z">
+<meta property="article:author" content="ALL">
+<meta property="article:tag" content="AI 安全">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://pic1.imgdb.cn/i/035FWifYrMxEldIZ5xJ8LW.png">
+    <link rel="alternate" href="/atom.xml" title="雾島风起時" type="application/atom+xml">
+    <link rel="shortcut icon" href="/images/favicon.ico">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://npm.webcache.cn/photoswipe@5.4.4/dist/photoswipe.css" integrity="sha384-IfxC36XL/toUyJ939C73PcgMuRzAZuIzZxE38drsmO5p6jD7ei+Zx/1oA/0l8ysE" crossorigin="anonymous">
+    
+<script src="https://npm.webcache.cn/pace-js@1.2.4/pace.min.js" integrity="sha384-k6YtvFUEIuEFBdrLKJ3YAUbBki333tj1CSUisai5Cswsg9wcLNaPzsTHDswp4Az8" crossorigin="anonymous"></script>
+
+    
+<link rel="stylesheet" href="https://npm.webcache.cn/@reimujs/aos@0.1.2/dist/aos.css" integrity="sha384-GMRP93c6Hkz9JVKGAuRR3nTS7M07RwPgTFenXiosjq2VbVgvdDNcz1g6Mkj8AONa" crossorigin="anonymous">
+
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+  <body>
+      <div id='loader'>
+    <div class="loading-left-bg loading-bg"></div>
+    <div class="loading-right-bg loading-bg"></div>
+    <div class="spinner-box">
+      <div class="loading-taichi rotate">
+          <svg width="150" height="150" viewBox="0 0 1024 1024" class="icon" version="1.1" xmlns="https://www.w3.org/2000/svg" shape-rendering="geometricPrecision">
+            <path d="M303.5 432A80 80 0 0 1 291.5 592A80 80 0 0 1 303.5 432z" fill="var(--red-1, #ff5252)" />
+            <path d="M512 65A447 447 0 0 1 512 959L512 929A417 417 0 0 0 512 95A417 417 0 0 0 512 929L512 959A447 447 0 0 1 512 65z 
+           M512 95A417 417 0 0 1 929 512A208.5 208.5 0 0 1 720.5 720.5L720.5 592A80 80 0 0 0 720.5 432A80 80 0 0 0 720.5 592L720.5 720.5A208.5 208.5 0 0 1 512 512A208.5 208.5 0 0 0 303.5 303.5A208.5 208.5 0 0 0 95 512A417 417 0 0 1 512 95z" fill="var(--red-1, #ff5252)" />
+          </svg>
+      </div>
+      <div class="loading-word">少女祈祷中...</div>
+    </div>
+  </div>
+  <script>
+    var time = null;
+    var loaderEl = document.getElementById('loader');
+    var startLoading = () => {
+      time = Date.now();
+      loaderEl.classList.remove("loading");
+    }
+    var hideLoader = () => {
+      document.body.style.overflow = 'auto';
+      loader.classList.add('loading');
+    };
+
+    var endLoading = () => {
+      if (!time) {
+        hideLoader();
+      } else {
+        if (Date.now() - time > 500) {
+          time = null;
+          hideLoader();
+        } else {
+          setTimeout(endLoading, 500 - (Date.now() - time));
+          time = null;
+        }
+      }
+    }
+    window.addEventListener('DOMContentLoaded', endLoading);
+    loaderEl.addEventListener('click', endLoading);
+  </script>
+<div id="copy-tooltip"></div>
+<div id="heatmap-tooltip"></div>
+
+
+    <div id="container">
+      <div id="wrap">
+        <div id="header-nav">
+  <nav id="main-nav" aria-label="Primary navigation">
+        <a class="main-nav-link-wrap" href="/">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">首页</span>
+        </a>
+        <a class="main-nav-link-wrap" href="/archives">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">归档</span>
+        </a>
+        <a class="main-nav-link-wrap" href="/about">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">关于</span>
+        </a>
+        <a class="main-nav-link-wrap" href="/friend">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">友链</span>
+        </a>
+    <a id="main-nav-toggle" class="nav-icon" aria-label="Toggle navigation" role="button"></a>
+  </nav>
+  <nav id="sub-nav" aria-label="Secondary navigation">
+      <a id="nav-rss-link" class="nav-icon" href="/atom.xml" title="RSS 订阅" aria-label="RSS 订阅" target="_blank"></a>
+  </nav>
+</div>
+<header id="header" aria-label="Site header">
+        <picture>
+        </picture>
+          <img  fetchpriority="high" src="/images/banner.webp" alt="llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出">
+  <div id="header-outer">
+    <div id="header-title">
+          <span id="logo">
+            <h1 data-aos="slide-up">llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出</h1>
+          </span>
+        <h2 id="subtitle-wrap" data-aos="slide-down">
+        </h2>
+    </div>
+  </div>
+</header>
+
+        <div id="content" aria-label="Page content"  class="sidebar-right" >
+          <aside id="sidebar" aria-label="Sidebar">
+  <div class="sidebar-wrapper-container sticky">
+  <div class="sidebar-wrapper">
+    <div class="sidebar-wrap" data-aos="fade-up">
+          <div class="sidebar-toc-sidebar"><h3 class="toc-title">文章目录</h3>
+<div class="sidebar-toc-wrapper toc-div-class" >
+    <ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#llama-cpp-%E9%AB%98%E6%80%A7%E8%83%BD%E5%A4%A7%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B%E6%8E%A8%E7%90%86%E5%BC%95%E6%93%8E%E6%8F%90%E7%A4%BA%E8%AF%8D%E8%A7%A6%E5%8F%91%E7%9A%84%E5%88%86%E8%AF%8D%E5%99%A8%E5%A0%86%E6%BA%A2%E5%87%BA"><span class="toc-number">1.</span> <span class="toc-text">llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E6%8A%80%E6%9C%AF%E6%9E%B6%E6%9E%84"><span class="toc-number">1.1.</span> <span class="toc-text">核心技术架构</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#GGUF-%E6%A8%A1%E5%9E%8B%E6%A0%BC%E5%BC%8F"><span class="toc-number">1.2.</span> <span class="toc-text">GGUF 模型格式</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%8E%AF%E5%A2%83%E6%90%AD%E5%BB%BA"><span class="toc-number">1.3.</span> <span class="toc-text">环境搭建</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%89%E8%A3%85-llama-cpp"><span class="toc-number">1.3.1.</span> <span class="toc-text">安装 llama.cpp</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%8B%E8%BD%BD%E5%A4%A7%E6%A8%A1%E5%9E%8B"><span class="toc-number">1.3.2.</span> <span class="toc-text">下载大模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BD%BF%E7%94%A8-GPU-%E8%BF%90%E8%A1%8C%E5%A4%A7%E6%A8%A1%E5%9E%8B"><span class="toc-number">1.3.3.</span> <span class="toc-text">使用 GPU 运行大模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%90%AD%E5%BB%BA-llama-cpp-%E6%9C%AC%E5%9C%B0-API-%E6%9C%8D%E5%8A%A1"><span class="toc-number">1.3.4.</span> <span class="toc-text">搭建 llama.cpp 本地 API 服务</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BD%BF%E7%94%A8-Python%E3%80%81C-%E5%92%8C-Unity-%E8%B0%83%E7%94%A8"><span class="toc-number">1.3.5.</span> <span class="toc-text">使用 Python、C# 和 Unity 调用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Tokenizer-%E6%95%B4%E6%95%B0%E8%BD%AC%E6%8D%A2%E4%B8%8E%E5%A0%86%E7%BC%93%E5%86%B2%E5%8C%BA%E6%BA%A2%E5%87%BA%E6%BC%8F%E6%B4%9E"><span class="toc-number">1.4.</span> <span class="toc-text">Tokenizer 整数转换与堆缓冲区溢出漏洞</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#LLM-%E7%9A%84%E6%96%87%E6%9C%AC%E5%A4%84%E7%90%86%E8%BF%87%E7%A8%8B"><span class="toc-number">1.4.1.</span> <span class="toc-text">LLM 的文本处理过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%BC%8F%E6%B4%9E%E6%BA%90%E7%A0%81"><span class="toc-number">1.4.2.</span> <span class="toc-text">漏洞源码</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Chat-Template"><span class="toc-number">1.4.3.</span> <span class="toc-text">Chat Template</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%BC%8F%E6%B4%9E%E4%BF%AE%E5%A4%8D"><span class="toc-number">1.4.4.</span> <span class="toc-text">漏洞修复</span></a></li></ol></li></ol></li></ol>
+</div>
+</div>
+          <div class="sidebar-common-sidebar hidden"><div class="sidebar-author">
+  <img data-src="/avatar/avatar.webp" data-sizes="auto" alt="ALL" class="lazyload">
+  <div class="sidebar-author-name">ALL</div>
+  <div class="sidebar-description">雾島风起時の日常</div>
+</div>
+<div class="sidebar-state">
+  <div class="sidebar-state-article">
+    <div>文章</div>
+    <div class="sidebar-state-number">319</div>
+  </div>
+  <div class="sidebar-state-category">
+    <div>分类</div>
+    <div class="sidebar-state-number">23</div>
+  </div>
+  <div class="sidebar-state-tag">
+    <div>标签</div>
+    <div class="sidebar-state-number">210</div>
+  </div>
+</div>
+<div class="sidebar-social" >
+    <div class="icon-github sidebar-social-icon">
+      <a href=https://github.com/duckpigdog itemprop="url" target="_blank" aria-label="github" rel="noopener nofollow noreferrer"></a>
+    </div>
+    <div class="icon-bilibili sidebar-social-icon">
+      <a href=https://space.bilibili.com/1337537884?spm_id_from=333.1007.0.0 itemprop="url" target="_blank" aria-label="bilibili" rel="noopener nofollow noreferrer"></a>
+    </div>
+</div>
+<div class="sidebar-menu">
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/" aria-label="首页"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">首页</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/archives" aria-label="归档"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">归档</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/about" aria-label="关于"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">关于</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/friend" aria-label="友链"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">友链</div>
+      </div>
+</div>
+</div>
+          <div class="sidebar-btn-wrapper" style="position:static">
+            <div class="sidebar-toc-btn current"></div>
+            <div class="sidebar-common-btn"></div>
+          </div>
+    </div>
+  </div>
+  <div class="sidebar-widget">
+  </div>
+  </div>
+</aside>
+
+          <section id="main" aria-label="Main content"><article id="post-llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出" class="h-entry article" itemscope itemtype="https://schema.org/BlogPosting">
+  <div class="article-inner" data-aos="fade-up">
+    <div class="article-meta">
+      <div class="article-date">
+  <span class="article-date-link icon-calendar" data-aos="zoom-in">
+    <time datetime="2025-04-14T06:18:00.000Z" itemprop="datePublished">2025-04-14</time>
+    <time style="display: none;" id="post-update-time">2026-12-16</time>
+  </span>
+</div>
+
+    </div>
+    
+    <div class="hr-line"></div>
+    
+    <div class="e-content article-entry" itemprop="articleBody">
+        <h1 id="llama-cpp-高性能大语言模型推理引擎提示词触发的分词器堆溢出"><a href="#llama-cpp-高性能大语言模型推理引擎提示词触发的分词器堆溢出" class="headerlink" title="llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出"></a>llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出</h1><p>llama.cpp 是一个使用 C&#x2F;C++ 编写的高性能大语言模型（LLM，Large Language Model）推理引擎，核心目标是在普通个人电脑、工作站、服务器甚至移动设备上运行大模型</p>
+<p>它解决的核心问题是：如何在不依赖大型深度学习框架的情况下，尽可能高效地利用 CPU、GPU 和内存运行本地大模型</p>
+<h2 id="核心技术架构"><a href="#核心技术架构" class="headerlink" title="核心技术架构"></a>核心技术架构</h2><p>llama.cpp 的核心基础是 ggml</p>
+<p>这里需要区分两个概念：</p>
+<ul>
+<li><p>ggml：底层张量计算库，负责张量运算、内存管理以及不同硬件后端的计算调度</p>
+</li>
+<li><p>llama.cpp：建立在 ggml 之上的大模型推理项目，负责模型加载、推理执行、采样、上下文管理等</p>
+</li>
+</ul>
+<p><img src="https://pic1.imgdb.cn/i/035FWifYrMxEldIZ5xJ8LW.png" alt="pasted_1797400705027_9frgz6.png"></p>
+<p>其中 CUDA（Compute Unified Device Architecture）是 NVIDIA 提供的 GPU 并行计算平台</p>
+<h2 id="GGUF-模型格式"><a href="#GGUF-模型格式" class="headerlink" title="GGUF 模型格式"></a>GGUF 模型格式</h2><p>如果研究 llama.cpp，必须了解 GGUF</p>
+<p>GGUF（GPT-Generated Unified Format）是一种专门用于大模型推理的模型文件格式</p>
+<p>它不仅保存模型权重，还可以保存：</p>
+<ul>
+<li><p>模型架构和参数信息</p>
+</li>
+<li><p>Tokenizer（分词器）相关信息</p>
+</li>
+<li><p>模型超参数</p>
+</li>
+<li><p>量化后的权重数据</p>
+</li>
+<li><p>其他推理所需的元数据</p>
+</li>
+</ul>
+<p>例如，你可能会看到这样的模型文件：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Qwen3-8B-Q4_K_M.gguf</td>
+<td>4-bit 级别量化</td>
+</tr>
+<tr>
+<td>Qwen3-8B-Q5_K_M.gguf</td>
+<td>5-bit 级别量化</td>
+</tr>
+<tr>
+<td>Qwen3-8B-Q8_0.gguf</td>
+<td>8-bit 量化</td>
+</tr>
+<tr>
+<td>Qwen3-8B-F16.gguf</td>
+<td>半精度权重</td>
+</tr>
+</tbody></table>
+<p>这里需要注意：<strong>量化不是简单地把模型文件压缩，而是降低模型权重的数值精度，以减少存储和计算资源消耗</strong></p>
+<h2 id="环境搭建"><a href="#环境搭建" class="headerlink" title="环境搭建"></a>环境搭建</h2><h3 id="安装-llama-cpp"><a href="#安装-llama-cpp" class="headerlink" title="安装 llama.cpp"></a>安装 llama.cpp</h3><p>下载 Windows CUDA 版本</p>
+<p><img src="https://pic1.imgdb.cn/i/035FZWkriDIFXL6VT1OpJ3.png" alt="pasted_1797407175862_oc9kcm.png"></p>
+<h3 id="下载大模型"><a href="#下载大模型" class="headerlink" title="下载大模型"></a>下载大模型</h3><p>llama.cpp 本身不包含大模型权重，需要另外下载</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">.\llama-cli.exe -hf Qwen/Qwen3-8B-GGUF:Q4_K_M</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>-hf</code> 就是指定 Hugging Face 模型仓库</li>
+</ul>
+<p>如果你希望自己管理模型文件，可以使用 Hugging Face CLI</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">py -m pip install -U huggingface_hub</span><br><span class="line"></span><br><span class="line">hf download Qwen/Qwen3-8B-GGUF Qwen3-8B-Q4_K_M.gguf --local-dir D:\AI\models\Qwen3-8B</span><br></pre></td></tr></table></figure>
+
+<h3 id="使用-GPU-运行大模型"><a href="#使用-GPU-运行大模型" class="headerlink" title="使用 GPU 运行大模型"></a>使用 GPU 运行大模型</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">.\llama-cli.exe `</span><br><span class="line">  -m <span class="string">&quot;D:\AI\models\Qwen3-8B\Qwen3-8B-Q4_K_M.gguf&quot;</span> `</span><br><span class="line">  -ngl 99 `</span><br><span class="line">  -c 8192 `</span><br><span class="line">  --jinja</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>-m</td>
+<td>模型文件路径</td>
+</tr>
+<tr>
+<td>-ngl 99</td>
+<td>尝试将所有模型层放入 GPU</td>
+</tr>
+<tr>
+<td>-c 8192</td>
+<td>上下文长度为 8192 Token</td>
+</tr>
+<tr>
+<td>–jinja</td>
+<td>使用 Jinja 模板处理聊天格式和相关功能</td>
+</tr>
+</tbody></table>
+<p>如果显存不足，可以把 <code>-ngl 99</code> 改成 <code>-ngl 20</code> 等数值，逐步调整</p>
+<h3 id="搭建-llama-cpp-本地-API-服务"><a href="#搭建-llama-cpp-本地-API-服务" class="headerlink" title="搭建 llama.cpp 本地 API 服务"></a>搭建 llama.cpp 本地 API 服务</h3><p>如果还想让 Python、Unity、C#、AI Agent 调用模型，就应该使用：<code>llama-server.exe</code></p>
+<p>它可以将本地模型包装成 HTTP 服务，提供 OpenAI 兼容接口，同时支持并行请求、连续批处理、工具调用和监控等能力</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">.\llama-server.exe `</span><br><span class="line">  -m <span class="string">&quot;D:\AI\models\Qwen3-8B\Qwen3-8B-Q4_K_M.gguf&quot;</span> `</span><br><span class="line">  -ngl 99 `</span><br><span class="line">  -c 8192 `</span><br><span class="line">  --host 127.0.0.1 `</span><br><span class="line">  --port 9931 `</span><br><span class="line">  --jinja</span><br></pre></td></tr></table></figure>
+
+<h3 id="使用-Python、C-和-Unity-调用"><a href="#使用-Python、C-和-Unity-调用" class="headerlink" title="使用 Python、C# 和 Unity 调用"></a>使用 Python、C# 和 Unity 调用</h3><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line">from openai import OpenAI</span><br><span class="line"></span><br><span class="line">client = OpenAI(</span><br><span class="line">    base_url=<span class="string">&quot;http://127.0.0.1:9931/v1&quot;</span>,</span><br><span class="line">    api_key=<span class="string">&quot;local&quot;</span></span><br><span class="line">)</span><br><span class="line"></span><br><span class="line">response = client.chat.completions.create(</span><br><span class="line">    model=<span class="string">&quot;local-model&quot;</span>,</span><br><span class="line">    messages=[</span><br><span class="line">        &#123;</span><br><span class="line">            <span class="string">&quot;role&quot;</span>: <span class="string">&quot;system&quot;</span>,</span><br><span class="line">            <span class="string">&quot;content&quot;</span>: <span class="string">&quot;你是一个专业的AI助手&quot;</span></span><br><span class="line">        &#125;,</span><br><span class="line">        &#123;</span><br><span class="line">            <span class="string">&quot;role&quot;</span>: <span class="string">&quot;user&quot;</span>,</span><br><span class="line">            <span class="string">&quot;content&quot;</span>: <span class="string">&quot;解释一下PPO强化学习算法&quot;</span></span><br><span class="line">        &#125;</span><br><span class="line">    ],</span><br><span class="line">    temperature=0.7,</span><br><span class="line">    max_tokens=512</span><br><span class="line">)</span><br><span class="line"></span><br><span class="line"><span class="built_in">print</span>(response.choices[0].message.content)</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight c#"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">using</span> System;</span><br><span class="line"><span class="keyword">using</span> System.Collections;</span><br><span class="line"><span class="keyword">using</span> System.Text;</span><br><span class="line"><span class="keyword">using</span> UnityEngine;</span><br><span class="line"><span class="keyword">using</span> UnityEngine.Networking;</span><br><span class="line"></span><br><span class="line">[<span class="meta">Serializable</span>]</span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title">ChatMessage</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">public</span> <span class="built_in">string</span> role;</span><br><span class="line">    <span class="keyword">public</span> <span class="built_in">string</span> content;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">[<span class="meta">Serializable</span>]</span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title">ChatRequest</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">public</span> <span class="built_in">string</span> model = <span class="string">&quot;local-model&quot;</span>;</span><br><span class="line">    <span class="keyword">public</span> ChatMessage[] messages;</span><br><span class="line">    <span class="keyword">public</span> <span class="built_in">float</span> temperature = <span class="number">0.7f</span>;</span><br><span class="line">    <span class="keyword">public</span> <span class="built_in">int</span> max_tokens = <span class="number">256</span>;</span><br><span class="line">    <span class="keyword">public</span> <span class="built_in">bool</span> stream = <span class="literal">false</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">[<span class="meta">Serializable</span>]</span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title">ChatChoice</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">public</span> ChatMessage message;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">[<span class="meta">Serializable</span>]</span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title">ChatResponse</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">public</span> ChatChoice[] choices;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title">LocalLLM</span> : <span class="title">MonoBehaviour</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">const</span> <span class="built_in">string</span> ApiUrl =</span><br><span class="line">        <span class="string">&quot;http://127.0.0.1:9931/v1/chat/completions&quot;</span>;</span><br><span class="line"></span><br><span class="line">    <span class="function"><span class="keyword">public</span> IEnumerator <span class="title">Ask</span>(<span class="params"><span class="built_in">string</span> prompt</span>)</span></span><br><span class="line">    &#123;</span><br><span class="line">        ChatRequest data = <span class="keyword">new</span> ChatRequest();</span><br><span class="line"></span><br><span class="line">        data.messages = <span class="keyword">new</span> ChatMessage[]</span><br><span class="line">        &#123;</span><br><span class="line">            <span class="keyword">new</span> ChatMessage</span><br><span class="line">            &#123;</span><br><span class="line">                role = <span class="string">&quot;user&quot;</span>,</span><br><span class="line">                content = prompt</span><br><span class="line">            &#125;</span><br><span class="line">        &#125;;</span><br><span class="line"></span><br><span class="line">        <span class="built_in">string</span> json = JsonUtility.ToJson(data);</span><br><span class="line"></span><br><span class="line">        <span class="keyword">using</span> (UnityWebRequest request =</span><br><span class="line">            <span class="keyword">new</span> UnityWebRequest(ApiUrl, <span class="string">&quot;POST&quot;</span>))</span><br><span class="line">        &#123;</span><br><span class="line">            request.uploadHandler =</span><br><span class="line">                <span class="keyword">new</span> UploadHandlerRaw(</span><br><span class="line">                    Encoding.UTF8.GetBytes(json)</span><br><span class="line">                );</span><br><span class="line"></span><br><span class="line">            request.downloadHandler =</span><br><span class="line">                <span class="keyword">new</span> DownloadHandlerBuffer();</span><br><span class="line"></span><br><span class="line">            request.SetRequestHeader(</span><br><span class="line">                <span class="string">&quot;Content-Type&quot;</span>,</span><br><span class="line">                <span class="string">&quot;application/json&quot;</span></span><br><span class="line">            );</span><br><span class="line"></span><br><span class="line">            <span class="keyword">yield</span> <span class="keyword">return</span> request.SendWebRequest();</span><br><span class="line"></span><br><span class="line">            <span class="keyword">if</span> (request.result !=</span><br><span class="line">                UnityWebRequest.Result.Success)</span><br><span class="line">            &#123;</span><br><span class="line">                Debug.LogError(</span><br><span class="line">                    request.error + <span class="string">&quot;\n&quot;</span> +</span><br><span class="line">                    request.downloadHandler.text</span><br><span class="line">                );</span><br><span class="line"></span><br><span class="line">                <span class="keyword">yield</span> <span class="keyword">break</span>;</span><br><span class="line">            &#125;</span><br><span class="line"></span><br><span class="line">            ChatResponse response =</span><br><span class="line">                JsonUtility.FromJson&lt;ChatResponse&gt;(</span><br><span class="line">                    request.downloadHandler.text</span><br><span class="line">                );</span><br><span class="line"></span><br><span class="line">            <span class="keyword">if</span> (response.choices != <span class="literal">null</span> &amp;&amp;</span><br><span class="line">                response.choices.Length &gt; <span class="number">0</span>)</span><br><span class="line">            &#123;</span><br><span class="line">                Debug.Log(</span><br><span class="line">                    response.choices[<span class="number">0</span>].message.content</span><br><span class="line">                );</span><br><span class="line">            &#125;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="Tokenizer-整数转换与堆缓冲区溢出漏洞"><a href="#Tokenizer-整数转换与堆缓冲区溢出漏洞" class="headerlink" title="Tokenizer 整数转换与堆缓冲区溢出漏洞"></a>Tokenizer 整数转换与堆缓冲区溢出漏洞</h2><h3 id="LLM-的文本处理过程"><a href="#LLM-的文本处理过程" class="headerlink" title="LLM 的文本处理过程"></a>LLM 的文本处理过程</h3><p>当用户向 llama.cpp 发送一段 Prompt 时，程序需要先进行 Tokenization（分词）</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">用户输入：</span><br><span class="line"></span><br><span class="line">Hello, how are you?</span><br></pre></td></tr></table></figure>
+
+<p>经过 Tokenizer 后，可能得到：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Token ID：</span><br><span class="line"></span><br><span class="line">[15496, 11, 703, 389, 345, 30]</span><br></pre></td></tr></table></figure>
+
+<p>这些 Token ID 才是模型真正处理的输入</p>
+<h3 id="漏洞源码"><a href="#漏洞源码" class="headerlink" title="漏洞源码"></a>漏洞源码</h3><p>官方公告指出，问题出现在 <code>src/llama-vocab.cpp</code> 的函数 <code>llama_vocab::tokenize()</code> 中</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">int32_t</span> <span class="title">llama_vocab::tokenize</span><span class="params">(</span></span></span><br><span class="line"><span class="params"><span class="function">    <span class="type">const</span> <span class="type">char</span> * text,</span></span></span><br><span class="line"><span class="params"><span class="function">    <span class="type">int32_t</span> text_len,</span></span></span><br><span class="line"><span class="params"><span class="function">    llama_token * tokens,</span></span></span><br><span class="line"><span class="params"><span class="function">    <span class="type">int32_t</span> n_tokens_max,</span></span></span><br><span class="line"><span class="params"><span class="function">    <span class="type">bool</span> add_special,</span></span></span><br><span class="line"><span class="params"><span class="function">    <span class="type">bool</span> parse_special</span></span></span><br><span class="line"><span class="params"><span class="function">)</span> <span class="type">const</span> </span>&#123;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 这里调用内部 Tokenizer，将用户输入的文本转换为 Token ID 数组</span></span><br><span class="line">    <span class="keyword">auto</span> res = <span class="built_in">tokenize</span>(</span><br><span class="line">        std::<span class="built_in">string</span>(text, text_len),</span><br><span class="line">        add_special,</span><br><span class="line">        parse_special</span><br><span class="line">    );</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (n_tokens_max &lt; (<span class="type">int</span>) res.<span class="built_in">size</span>()) &#123;</span><br><span class="line">        <span class="keyword">return</span> -((<span class="type">int</span>) res.<span class="built_in">size</span>());</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">for</span> (<span class="type">size_t</span> i = <span class="number">0</span>; i &lt; res.<span class="built_in">size</span>(); i++) &#123;</span><br><span class="line">        tokens[i] = res[i];</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> res.<span class="built_in">size</span>();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>类型</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>n_tokens_max</code></td>
+<td><code>int32_t</code></td>
+<td>目标 Token 数组的最大容量</td>
+</tr>
+<tr>
+<td><code>res.size()</code></td>
+<td><code>size_t</code></td>
+<td>实际生成的 Token 数量</td>
+</tr>
+<tr>
+<td><code>(int)res.size()</code></td>
+<td><code>int</code></td>
+<td>转换后的 Token 数量</td>
+</tr>
+</tbody></table>
+<p>关键问题在这里有一个强制转换 <code>if (n_tokens_max &lt; (int) res.size())</code></p>
+<p>在常见的 64 位平台上 <code>size_t</code> 是 64 位无符号整数，而 <code>int</code> 通常是 32 位有符号整数</p>
+<p>假设实际 Token 数量为 <code>size_t token_count = 2147483648ULL;</code></p>
+<p>在常见二进制补码平台上 <code>(int)token_count = -2147483648</code></p>
+<p>因为 <code>if (1000 &lt; -2147483648)</code>，原本应该执行的容量检查就被绕过了</p>
+<p>绕过检查后，程序执行：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">for</span> (<span class="type">size_t</span> i = <span class="number">0</span>; i &lt; res.<span class="built_in">size</span>(); i++) &#123;</span><br><span class="line">    tokens[i] = res[i];</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>注意，这里是逐个复制 Token ID，如果 llama_token 是 4 字节整数，那么理论上将产生极大的堆内存越界写</p>
+<p><img src="https://pic1.imgdb.cn/i/035FcMKSYHONjQolqJtDZb.png" alt="pasted_1797414493560_4o026o.png"></p>
+<p>假设一个文本平均每 2 个字节产生 3 个 Token，那么要产生超过 21 亿个 Token，需要大约 1.43 GB</p>
+<p>而且还要考虑：</p>
+<ul>
+<li><p>Chat Template 额外增加的文本</p>
+</li>
+<li><p>Tokenizer 的特殊 Token 处理</p>
+</li>
+<li><p>输入字符串的内存分配</p>
+</li>
+<li><p>Token 数组的内存分配</p>
+</li>
+<li><p>系统内存限制</p>
+</li>
+</ul>
+<p>因此，这个漏洞并不意味着普通用户发送一个几 KB 的恶意 Prompt 就能触发</p>
+<h3 id="Chat-Template"><a href="#Chat-Template" class="headerlink" title="Chat Template"></a>Chat Template</h3><p>llama.cpp 支持 Chat Template（聊天模板），用于将用户消息、系统消息和工具调用信息组合成模型需要的输入格式</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">&lt;|im_start|&gt;system</span><br><span class="line">你是一个AI助手。</span><br><span class="line">&lt;|im_end|&gt;</span><br><span class="line"></span><br><span class="line">&lt;|im_start|&gt;user</span><br><span class="line">Hello</span><br><span class="line">&lt;|im_end|&gt;</span><br><span class="line"></span><br><span class="line">&lt;|im_start|&gt;assistant</span><br></pre></td></tr></table></figure>
+
+<p>官方研究发现，旧版 Chat Template 处理路径中有一个额外的内存分配限制</p>
+<p>传统路径通过 <code>std::vector&lt;char&gt; buf(alloc_size);</code> 提前分配聊天模板缓冲区</p>
+<p>其容量根据消息长度估算：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">alloc_size +=</span><br><span class="line">    (msg.role.<span class="built_in">size</span>() + content.<span class="built_in">size</span>()) * <span class="number">1.25</span>;</span><br></pre></td></tr></table></figure>
+
+<p>对于超大输入，<code>std::vector</code> 的最大容量限制可能阻止程序继续执行，但是 llama.cpp 的 Jinja 模板处理路径不同</p>
+<p>它使用</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">auto</span> result = tmpl.<span class="built_in">apply</span>(</span><br><span class="line">    tmpl_inputs,</span><br><span class="line">    tmpl_opts</span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<p>返回 <code>std::string</code>，不经过上述相同的预分配路径</p>
+<p>因此，研究者发现可以通过 Jinja Chat Template 路径绕过这项特定的内存分配障碍</p>
+<h3 id="漏洞修复"><a href="#漏洞修复" class="headerlink" title="漏洞修复"></a>漏洞修复</h3><p>在转换前检查 Token 数量</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">if</span> (res.<span class="built_in">size</span>() &gt;= <span class="built_in">static_cast</span>&lt;<span class="type">size_t</span>&gt;(</span><br><span class="line">        <span class="comment">// 取得有符号 32 位整数最大值</span></span><br><span class="line">        std::numeric_limits&lt;<span class="type">int32_t</span>&gt;::<span class="built_in">max</span>())) &#123;</span><br><span class="line"></span><br><span class="line">    <span class="built_in">LLAMA_LOG_ERROR</span>(</span><br><span class="line">        <span class="string">&quot;%s: tokenization result size %zu exceeds int32_t limit\n&quot;</span>,</span><br><span class="line">        __func__,</span><br><span class="line">        res.<span class="built_in">size</span>()</span><br><span class="line">    );</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> std::numeric_limits&lt;<span class="type">int32_t</span>&gt;::<span class="built_in">min</span>();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+    </div>
+    <footer class="article-footer">
+        <a class="article-category-link" href="/categories/AI-%E5%AE%89%E5%85%A8/" title="AI 安全" data-aos="zoom-in">AI 安全</a>
+
+        <ul class="article-tag-list" itemprop="keywords"><li class="article-tag-list-item" data-aos="zoom-in"><a class="article-tag-list-link" href="/tags/AI-%E5%AE%89%E5%85%A8/" rel="tag" title="AI 安全">AI 安全</a></li></ul>
+
+    </footer>
+  </div>
+    <nav id="article-nav" aria-label="Article navigation" data-aos="fade-up">
+      <div class="article-nav-link-wrap left">
+            <img data-src="/images/banner.webp" data-sizes="auto" alt="国内某游戏大厂渗透测试" class="lazyload">
+        <a href="/2025/11/27/%E5%9B%BD%E5%86%85%E6%9F%90%E6%B8%B8%E6%88%8F%E5%A4%A7%E5%8E%82%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95/" aria-label="前一篇: 国内某游戏大厂渗透测试" title="前一篇: 国内某游戏大厂渗透测试"></a>
+        <div class="article-nav-caption">前一篇</div>
+        <h3 class="article-nav-title">
+            国内某游戏大厂渗透测试
+        </h3>
+      </div>
+    <div class="article-nav-link-wrap right">
+          <img data-src="/images/banner.webp" data-sizes="auto" alt="llama.cpp 高性能大语言模型推理引擎加载恶意 GGUF 模型导致缓冲区溢出" class="lazyload">
+      <a href="/2025/04/14/llama.cpp%20%E9%AB%98%E6%80%A7%E8%83%BD%E5%A4%A7%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B%E6%8E%A8%E7%90%86%E5%BC%95%E6%93%8E%E5%8A%A0%E8%BD%BD%E6%81%B6%E6%84%8F%20GGUF%20%E6%A8%A1%E5%9E%8B%E5%AF%BC%E8%87%B4%E7%BC%93%E5%86%B2%E5%8C%BA%E6%BA%A2%E5%87%BA/" aria-label="后一篇: llama.cpp 高性能大语言模型推理引擎加载恶意 GGUF 模型导致缓冲区溢出"  title="后一篇: llama.cpp 高性能大语言模型推理引擎加载恶意 GGUF 模型导致缓冲区溢出"></a>
+      <div class="article-nav-caption">后一篇</div>
+      <h3 class="article-nav-title">
+          llama.cpp 高性能大语言模型推理引擎加载恶意 GGUF 模型导致缓冲区溢出
+      </h3>
+    </div>
+  </nav>
+
+</article>
+
+
+</section>
+        </div>
+        <footer id="footer" aria-label="Site footer">
+  <div style="width: 100%; overflow: hidden">
+    <div class="footer-line"></div>
+  </div>
+  <div id="footer-info">
+    <div>
+      <span class="icon-copyright"></span>
+        2020-2026
+        <span class="footer-info-sep rotate"></span>
+      ALL
+    </div>
+      <div>
+        基于&nbsp;<a href="https://hexo.io/" rel="noopener nofollow noreferrer" target="_blank">Hexo</a>&nbsp;
+        Theme.<a href="https://github.com/D-Sketon/hexo-theme-reimu" rel="noopener nofollow noreferrer" target="_blank">Reimu</a>
+      </div>
+      <div>
+        <span class="icon-brush"></span>
+        408.5k
+        &nbsp;|&nbsp;
+        <span class="icon-coffee"></span>
+        33:12
+      </div>
+      <div>
+        <span class="icon-eye"></span>
+        <span id="busuanzi_container_site_pv">总访问量&nbsp;<span id="busuanzi_value_site_pv"></span></span>
+        &nbsp;|&nbsp;
+        <span class="icon-user"></span>
+        <span id="busuanzi_container_site_uv">总访客量&nbsp;<span id="busuanzi_value_site_uv"></span></span>
+      </div>
+  </div>
+</footer>
+
+          <div class="sidebar-top">
+            <div class="sidebar-top-taichi rotate"></div>
+            <div class="arrow-up"></div>
+          </div>
+        <div id="mask" class="hide"></div>
+      </div>
+      <nav id="mobile-nav" aria-label="Mobile navigation">
+  <div class="sidebar-wrap">
+        <div class="sidebar-toc-sidebar"><h3 class="toc-title">文章目录</h3>
+<div class="sidebar-toc-wrapper toc-div-class" >
+    <ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#llama-cpp-%E9%AB%98%E6%80%A7%E8%83%BD%E5%A4%A7%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B%E6%8E%A8%E7%90%86%E5%BC%95%E6%93%8E%E6%8F%90%E7%A4%BA%E8%AF%8D%E8%A7%A6%E5%8F%91%E7%9A%84%E5%88%86%E8%AF%8D%E5%99%A8%E5%A0%86%E6%BA%A2%E5%87%BA"><span class="toc-number">1.</span> <span class="toc-text">llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E6%8A%80%E6%9C%AF%E6%9E%B6%E6%9E%84"><span class="toc-number">1.1.</span> <span class="toc-text">核心技术架构</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#GGUF-%E6%A8%A1%E5%9E%8B%E6%A0%BC%E5%BC%8F"><span class="toc-number">1.2.</span> <span class="toc-text">GGUF 模型格式</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%8E%AF%E5%A2%83%E6%90%AD%E5%BB%BA"><span class="toc-number">1.3.</span> <span class="toc-text">环境搭建</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%89%E8%A3%85-llama-cpp"><span class="toc-number">1.3.1.</span> <span class="toc-text">安装 llama.cpp</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%8B%E8%BD%BD%E5%A4%A7%E6%A8%A1%E5%9E%8B"><span class="toc-number">1.3.2.</span> <span class="toc-text">下载大模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BD%BF%E7%94%A8-GPU-%E8%BF%90%E8%A1%8C%E5%A4%A7%E6%A8%A1%E5%9E%8B"><span class="toc-number">1.3.3.</span> <span class="toc-text">使用 GPU 运行大模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%90%AD%E5%BB%BA-llama-cpp-%E6%9C%AC%E5%9C%B0-API-%E6%9C%8D%E5%8A%A1"><span class="toc-number">1.3.4.</span> <span class="toc-text">搭建 llama.cpp 本地 API 服务</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BD%BF%E7%94%A8-Python%E3%80%81C-%E5%92%8C-Unity-%E8%B0%83%E7%94%A8"><span class="toc-number">1.3.5.</span> <span class="toc-text">使用 Python、C# 和 Unity 调用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Tokenizer-%E6%95%B4%E6%95%B0%E8%BD%AC%E6%8D%A2%E4%B8%8E%E5%A0%86%E7%BC%93%E5%86%B2%E5%8C%BA%E6%BA%A2%E5%87%BA%E6%BC%8F%E6%B4%9E"><span class="toc-number">1.4.</span> <span class="toc-text">Tokenizer 整数转换与堆缓冲区溢出漏洞</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#LLM-%E7%9A%84%E6%96%87%E6%9C%AC%E5%A4%84%E7%90%86%E8%BF%87%E7%A8%8B"><span class="toc-number">1.4.1.</span> <span class="toc-text">LLM 的文本处理过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%BC%8F%E6%B4%9E%E6%BA%90%E7%A0%81"><span class="toc-number">1.4.2.</span> <span class="toc-text">漏洞源码</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Chat-Template"><span class="toc-number">1.4.3.</span> <span class="toc-text">Chat Template</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%BC%8F%E6%B4%9E%E4%BF%AE%E5%A4%8D"><span class="toc-number">1.4.4.</span> <span class="toc-text">漏洞修复</span></a></li></ol></li></ol></li></ol>
+</div>
+</div>
+        <div class="sidebar-common-sidebar hidden"><div class="sidebar-author">
+  <img data-src="/avatar/avatar.webp" data-sizes="auto" alt="ALL" class="lazyload">
+  <div class="sidebar-author-name">ALL</div>
+  <div class="sidebar-description">雾島风起時の日常</div>
+</div>
+<div class="sidebar-state">
+  <div class="sidebar-state-article">
+    <div>文章</div>
+    <div class="sidebar-state-number">319</div>
+  </div>
+  <div class="sidebar-state-category">
+    <div>分类</div>
+    <div class="sidebar-state-number">23</div>
+  </div>
+  <div class="sidebar-state-tag">
+    <div>标签</div>
+    <div class="sidebar-state-number">210</div>
+  </div>
+</div>
+<div class="sidebar-social" >
+    <div class="icon-github sidebar-social-icon">
+      <a href=https://github.com/duckpigdog itemprop="url" target="_blank" aria-label="github" rel="noopener nofollow noreferrer"></a>
+    </div>
+    <div class="icon-bilibili sidebar-social-icon">
+      <a href=https://space.bilibili.com/1337537884?spm_id_from=333.1007.0.0 itemprop="url" target="_blank" aria-label="bilibili" rel="noopener nofollow noreferrer"></a>
+    </div>
+</div>
+<div class="sidebar-menu">
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/" aria-label="首页"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">首页</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/archives" aria-label="归档"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">归档</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/about" aria-label="关于"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">关于</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/friend" aria-label="友链"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">友链</div>
+      </div>
+</div>
+</div>
+  </div>
+      <div class="sidebar-btn-wrapper">
+        <div class="sidebar-toc-btn current"></div>
+        <div class="sidebar-common-btn"></div>
+      </div>
+</nav>
+
+    </div>
+    
+<script src="https://npm.webcache.cn/lazysizes@5.3.2/lazysizes.min.js" integrity="sha384-3gT&#x2F;vsepWkfz&#x2F;ff7PpWNUeMzeWoH3cDhm&#x2F;A8jM7ouoAK0&#x2F;fP&#x2F;9bcHHR5kHq2nf+e" crossorigin="anonymous"></script>
+
+
+<script src="https://npm.webcache.cn/clipboard@2.0.11/dist/clipboard.min.js" integrity="sha384-J08i8An&#x2F;QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q" crossorigin="anonymous"></script>
+
+
+
+
+<script src="/js/script.js"></script>
+
+
+  
+<script src="/js/aos.js"></script>
+
+  <script>
+    var aosInit = () => {
+      AOS.init({
+        duration: 1000,
+        easing: "ease",
+        once: true,
+        offset: 50,
+      });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', aosInit);
+    } else {
+      aosInit();
+    }
+  </script>
+
+
+<script src="/js/pjax_script.js" data-pjax></script>
+
+
+
+
+  <script>
+    var setupFirework = () => {
+      if (!false || !window.matchMedia('(max-width: 768px)').matches) {
+        window.firework && window.firework(JSON.parse('{"excludeElements":["a","button"],"particles":[{"shape":"circle","move":["emit"],"easing":"easeOutExpo","colors":["var(--red-1)","var(--red-2)","var(--red-3)","var(--red-4)"],"number":20,"duration":[1200,1800],"shapeOptions":{"radius":[16,32],"alpha":[0.3,0.5]}},{"shape":"circle","move":["diffuse"],"easing":"easeOutExpo","colors":["var(--red-0)"],"number":1,"duration":[1200,1800],"shapeOptions":{"radius":20,"alpha":[0.2,0.5],"lineWidth":6}}]}'));
+      }
+    }
+  </script>
+  
+<script src="https://npm.webcache.cn/mouse-firework@0.2.0/dist/index.umd.js" integrity="sha384-qi9WggRt19tv8Vc7pCHW3ulMNLwrn515zaLEWZjl1px07vz8+pUoWX8n1rgq282T" crossorigin="anonymous" onload="setupFirework()" defer></script>
+
+
+
+
+
+
+<div id="lazy-script">
+  <div>
+      
+      
+      <script data-pjax>
+        window.REIMU_POST = {
+          author: "ALL",
+          title: "llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出",
+          url: "https://suc2es2.github.io/2025/04/14/llama.cpp%20%E9%AB%98%E6%80%A7%E8%83%BD%E5%A4%A7%E8%AF%AD%E8%A8%80%E6%A8%A1%E5%9E%8B%E6%8E%A8%E7%90%86%E5%BC%95%E6%93%8E%E6%8F%90%E7%A4%BA%E8%AF%8D%E8%A7%A6%E5%8F%91%E7%9A%84%E5%88%86%E8%AF%8D%E5%99%A8%E5%A0%86%E6%BA%A2%E5%87%BA/",
+          excerpt: "",
+          description: "",
+          stripContent: "llama.cpp 高性能大语言模型推理引擎提示词触发的分词器堆溢出llama.cpp 是一个使用 C&amp;#x2F;C++ 编写的高性能大语言模型（LLM，Large Language Model）推理引擎，核心目标是在普通个人电脑、工作站、服务器甚至移动设备上运行大模型 它解决的核心问题是：如何在不依赖大型深度学习框架的情况下，尽可能高效地利用 CPU、GPU 和内存运行本地大模型 核心技术架构llama.cpp 的核心基础是 ggml 这里需要区分两个概念：  ggml：底层张量计算库，负责张",
+          date: "Mon Apr 14 2025 14:18:00 GMT+0800",
+          updated: "Wed Dec 16 2026 17:56:49 GMT+0800",
+          cover: "/images/banner.webp",
+        };
+      </script>
+        
+<script src="/js/insert_highlight.js" data-pjax></script>
+
+      
+<script src="/js/tabs.js" data-pjax defer></script>
+
+      <script type="module" data-pjax>
+        (async () => {
+          const PhotoSwipeLightbox = (await safeImport("https://npm.webcache.cn/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js", "sha384-DiL6M/gG+wmTxmCRZyD1zee6lIhawn5TGvED0FOh7fXcN9B0aZ9dexSF/N6lrZi/")).default;
+          const initPswp = (gallery, children) => {
+            if (_$$(`${gallery} ${children}`).length > 0) {
+              new PhotoSwipeLightbox({
+                gallery,
+                children,
+                pswpModule: () => safeImport("https://npm.webcache.cn/photoswipe@5.4.4/dist/photoswipe.esm.min.js", "sha384-WkkO3GCmgkC3VQWpaV8DqhKJqpzpF9JoByxDmnV8+oTJ7m3DfYEWX1fu1scuS4+s")
+              }).init();
+            }
+          }
+          const pswp = () => {
+            initPswp('.article-entry', 'a.article-gallery-item');
+            initPswp('.article-gallery', 'a.article-gallery-item');
+          }
+          pswp();
+        })();
+      </script>
+        
+
+
+  </div>
+</div>
+
+
+  <script>
+    console.log(String.raw`%c 
+ ______     ______     __     __    __     __  __    
+/\  == \   /\  ___\   /\ \   /\ "-./  \   /\ \/\ \   
+\ \  __<   \ \  __\   \ \ \  \ \ \-./\ \  \ \ \_\ \  
+ \ \_\ \_\  \ \_____\  \ \_\  \ \_\ \ \_\  \ \_____\ 
+  \/_/ /_/   \/_____/   \/_/   \/_/  \/_/   \/_____/ 
+                                                  
+`,'color: #ff5252;')
+    console.log('%c Theme.Reimu v' + '1.12.3' + ' %c https://github.com/D-Sketon/hexo-theme-reimu ', 'color: white; background: #ff5252; padding:5px 0;', 'padding:4px;border:1px solid #ff5252;')
+  </script>
+  
+
+
+  
+<script src="https://npm.webcache.cn/busuanzi@2.3.0/bsz.pure.mini.js" integrity="sha384-0M75wtSkhjIInv4coYlaJU83+OypaRCIq2SukQVQX04eGTCBXJDuWAbJet56id+S" crossorigin="anonymous" async></script>
+
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (let registration of registrations) {
+        registration.unregister();
+      }
+    });
+  }
+</script>
+
+
+
+
+  </body>
+  </html>
